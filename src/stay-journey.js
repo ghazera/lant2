@@ -24,8 +24,8 @@ let controller;
 export function enhanceStayJourney({ lang, page, base, preview, capacity, formState }) {
   controller?.abort();
   controller = new AbortController();
-  const { signal } = controller, w = copy[lang];
-  const href = (target, hash = '') => `${base}${target}.html?lang=${lang}${preview ? '&preview=demo' : ''}${hash}`;
+  const { signal } = controller, w = copy[lang], languageRoot = lang === 'fr' ? base : `${base}${lang}/`;
+  const href = (target, hash = '') => `${languageRoot}${target === 'index' ? '' : `${target}.html`}${preview ? '?preview=demo' : ''}${hash}`;
   const media = matchMedia('(prefers-reduced-motion: reduce)');
 
   if (page === 'index') {
@@ -33,8 +33,8 @@ export function enhanceStayJourney({ lang, page, base, preview, capacity, formSt
     panel.id = 'preparer'; panel.className = 'stay-planner section-wrap';
     panel.setAttribute('aria-labelledby', 'stay-title');
     panel.innerHTML = `<div class="stay-heading"><div><span class="eyebrow">${w.label}</span><h2 id="stay-title">${w.title}</h2></div><span class="stay-capacity">${w.capacity(capacity)}<span>${w.place}</span></span></div>
-      <form class="stay-fields" id="quick-stay" action="${base}tarifs.html" method="get">
-        <input type="hidden" name="lang" value="${lang}">${preview ? '<input type="hidden" name="preview" value="demo">' : ''}
+      <form class="stay-fields" id="quick-stay" action="${languageRoot}tarifs.html" method="get">
+        ${preview ? '<input type="hidden" name="preview" value="demo">' : ''}
         <label><span>${w.arrival}</span><input type="date" name="arrival" min="${isoDate(new Date())}" required></label>
         <label><span>${w.departure}</span><input type="date" name="departure" min="${nextDate(isoDate(new Date()))}" required></label>
         <label><span>${w.guests}</span><select name="people">${Array.from({ length: capacity }, (_, i) => `<option value="${i + 1}" ${i === 1 ? 'selected' : ''}>${w.people(i + 1)}</option>`).join('')}</select></label>

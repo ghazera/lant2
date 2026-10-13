@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /location/admin.html
+
+Sitemap: https://ghazera.github.io/location/sitemap.xml

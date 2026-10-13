@@ -50,6 +50,12 @@ Le dossier `dist/` contient les sept pages statiques. Le workflow GitHub Pages c
 
 Supabase fournit les données, Auth et Storage ; l’interface reste hébergeable sur GitHub Pages. Configurer uniquement les clés publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` dans `.env.local` ou dans les variables GitHub Actions avant compilation. Ne jamais utiliser une clé secrète ou `service_role` dans le navigateur.
 
+## Référencement
+
+Le site génère six pages statiques dans trois langues, avec URL canoniques, `hreflang`, données structurées Schema.org, aperçus sociaux, sitemap, règles d’indexation et fichier `llms.txt` pour les moteurs génératifs. Les pages publiques restent lisibles sans JavaScript. Les images WebP réduisent le poids initial et le client Supabase public est chargé uniquement lorsqu’une base est configurée.
+
+Les étapes de soumission aux moteurs et les informations locales encore nécessaires sont détaillées dans **[docs/SEO.md](docs/SEO.md)**.
+
 Les tables sont protégées par des règles d’accès : un compte connecté n’est administrateur que si son identifiant figure dans `admin_users`, table non modifiable depuis le site. Les visiteurs ne lisent que les informations du domaine, les photographies publiées et une vue des dates indisponibles sans données de voyageurs. Les demandes publiques passent par une fonction contrôlée, avec validation, identifiant anti-doublon, honeypot et limite de trois demandes par adresse e-mail et par heure.
 
 ## Expérience et contenu

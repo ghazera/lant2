@@ -8,9 +8,10 @@ import '@fontsource/dm-sans/latin-600.css';
 import './style.css';
 import { site } from './site.config.js';
 import { translations } from './translations.js';
-import { backendConfigured, loadPublicContent, sendEnquiry } from './backend.js';
+import { backendConfigured, loadPublicContent, sendEnquiry } from './public-backend.js';
 import { enhanceExperience } from './experience.js';
 import { enhanceStayJourney, readStayDetails } from './stay-journey.js';
+import { applyRuntimeSeo } from './seo-runtime.js';
 
 const pages = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 const base = import.meta.env.BASE_URL;
@@ -18,9 +19,13 @@ const demoPreview = new URLSearchParams(location.search).get('preview') === 'dem
 let publicPhotos = [];
 let contentError = false;
 let enquirySent = false;
+let ambientLoaded = false, ambientObserver;
 const requestId = crypto.randomUUID();
-const currentPage = pages.includes(location.pathname.split('/').pop()?.replace('.html', '')) ? location.pathname.split('/').pop().replace('.html', '') : 'index';
-let lang = new URLSearchParams(location.search).get('lang');
+const pathParts = location.pathname.split('/').filter(Boolean);
+const filename = pathParts.at(-1)?.replace('.html', '');
+const currentPage = pages.includes(filename) ? filename : 'index';
+const pathLang = ['en', 'nl'].find(code => pathParts.includes(code));
+let lang = new URLSearchParams(location.search).get('lang') || pathLang;
 try { lang ||= localStorage.getItem('lantuejouls-lang'); } catch {}
 if (!translations[lang]) lang = 'fr';
 let t = translations[lang];
@@ -29,7 +34,10 @@ let formState = readStayDetails(location.search, site.capacity);
 if (formState.arrival) calendarMonth = new Date(`${formState.arrival.slice(0, 7)}-01T12:00:00`);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const lines = value => escape(value).replaceAll('\n', '<br>');
-const url = (page, hash = '') => `${base}${page === 'index' ? 'index' : page}.html?lang=${lang}${demoPreview?'&preview=demo':''}${hash}`;
+const url = (page, hash = '') => {
+ const root=lang==='fr'?base:`${base}${lang}/`, path=page==='index'?'':`${page}.html`, query=demoPreview?'?preview=demo':'';
+ return `${root}${path}${query}${hash}`;
+};
 const iconPaths = {
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>', chevron: '<path d="m9 5 7 7-7 7"/>',
   people: '<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 5a5 5 0 0 1 3 5"/>',
@@ -51,6 +59,19 @@ const button = (text, page = 'tarifs', cls = '') => `<a class="button ${cls}" hr
 const label = text => `<span class="eyebrow">${escape(text)}</span>`;
 const image = (kind, extra = '') => `<div class="photo photo-${kind} ${extra}" role="img" aria-label="${escape(t.illustration)}"></div>`;
 const internalLink = (text, page) => `<a class="text-link" href="${url(page)}">${escape(text)}${icon('arrow')}</a>`;
+
+function prepareAmbientImages() {
+ ambientObserver?.disconnect();
+ const source=`url("${base}images/ambiance.webp")`;
+ if(ambientLoaded){document.documentElement.style.setProperty('--ambiance-url',source);return;}
+ document.documentElement.style.setProperty('--ambiance-url','none');
+ const targets=[...document.querySelectorAll('.photo-living,.photo-pool,.photo-bedroom,.photo-village')];
+ const load=()=>{ambientLoaded=true;document.documentElement.style.setProperty('--ambiance-url',source);ambientObserver?.disconnect();};
+ if(!targets.length)return;
+ if(!('IntersectionObserver'in window)){load();return;}
+ ambientObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))load();},{rootMargin:'600px 0px'});
+ targets.forEach(target=>ambientObserver.observe(target));
+}
 
 function header() {
  return `<a class="skip-link" href="#main">${lang === 'fr' ? 'Aller au contenu' : lang === 'nl' ? 'Naar inhoud' : 'Skip to content'}</a><header class="site-header"><div class="header-inner">${brand()}<nav class="desktop-nav" aria-label="Navigation">${pages.map((p,i) => `<a href="${url(p)}" ${p===currentPage?'aria-current="page"':''}>${t.nav[i]}</a>`).join('')}</nav><div class="header-actions"><label class="language"><span class="sr-only">${lang==='fr'?'Langue':lang==='nl'?'Taal':'Language'}</span><select id="language">${['fr','en','nl'].map(l=>`<option value="${l}" ${l===lang?'selected':''}>${l.toUpperCase()}</option>`).join('')}</select></label><a class="header-book" href="${url('tarifs')}">${t.book}${icon('arrow')}</a><button class="menu-toggle" aria-label="${t.menu}" aria-expanded="false" aria-controls="mobile-nav">${icon('menu')}</button></div></div><nav id="mobile-nav" class="mobile-nav" hidden>${pages.map((p,i)=>`<a href="${url(p)}" ${p===currentPage?'aria-current="page"':''}>${t.nav[i]}</a>`).join('')}</nav></header>`;
@@ -90,10 +111,11 @@ function contact() {
 }
 function render() {
  t=translations[lang]; document.documentElement.lang=lang;
- document.documentElement.style.setProperty('--manor-url', `url("${base}images/manoir.png")`);
- document.documentElement.style.setProperty('--ambiance-url', `url("${base}images/ambiance.png")`);
- document.title=`${t.nav[pages.indexOf(currentPage)]} — Domaine de Lantuejouls`;
- document.querySelector('#app').innerHTML=`${header()}<main id="main">${({index:home,domaine:domain,histoire:history,tarifs:rates,alentours:surroundings,contact})[currentPage]()}</main>${footer()}`;
+ document.documentElement.style.setProperty('--manor-url', `url("${base}images/manoir.webp")`);
+ applyRuntimeSeo(currentPage,lang);
+ const app=document.querySelector('#app');app.removeAttribute('data-static-content');document.querySelector('#static-content-style')?.remove();
+ app.innerHTML=`${header()}<main id="main">${({index:home,domaine:domain,histoire:history,tarifs:rates,alentours:surroundings,contact})[currentPage]()}</main>${footer()}`;
+ prepareAmbientImages();
  bindEvents();
  if(currentPage==='tarifs') { updateDates(); renderCalendar(); }
  enhanceExperience({lang,page:currentPage,base,photos:publicPhotos,preview:demoPreview});
@@ -138,7 +160,7 @@ function bindEvents() {
  document.querySelector('#language').addEventListener('change',event=>{
   const f=document.querySelector('form'); if(f) formState=Object.fromEntries(new FormData(f));
   lang=event.target.value; try{localStorage.setItem('lantuejouls-lang',lang);}catch{}
-  const u=new URL(location.href);u.searchParams.set('lang',lang);window.history.replaceState(null,'',u);render();
+  const next=new URL(url(currentPage),location.origin);window.history.replaceState(null,'',`${next.pathname}${next.search}${next.hash}`);render();
  });
  document.querySelector('.menu-toggle').addEventListener('click',event=>{const button=event.currentTarget, nav=document.querySelector('#mobile-nav');nav.hidden=!nav.hidden;button.setAttribute('aria-expanded',String(!nav.hidden));});
  document.querySelector('.privacy-link').addEventListener('click',()=>document.querySelector('#privacy-dialog').showModal());

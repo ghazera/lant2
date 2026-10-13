@@ -24,7 +24,7 @@ test('language choice is retained by navigation and forms retain typed input', a
  await expect(page.locator('h1')).toHaveText('Laten we je verblijf plannen.');
  await expect(page.locator('[name="name"]')).toHaveValue('Marie Dupont');
  await page.locator('.desktop-nav a').nth(1).click();
- await expect(page).toHaveURL(/domaine.html\?lang=nl/);
+ await expect(page).toHaveURL(/\/nl\/domaine.html/);
  await expect(page.locator('html')).toHaveAttribute('lang','nl');
 });
 

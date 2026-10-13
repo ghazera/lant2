@@ -54,7 +54,7 @@ test('mobile booking shortcut yields to the menu and enquiry form without horizo
   await page.keyboard.press('Escape');
   await expect(page.locator('.booking-dock')).toBeVisible();
   await page.locator('.booking-dock .button').click();
-  await expect(page).toHaveURL(/tarifs\.html\?lang=nl/);
+  await expect(page).toHaveURL(/\/nl\/tarifs\.html/);
   await page.locator('#enquiry-form [name=name]').fill('Test');
   await expect(page.locator('.booking-dock')).toBeHidden();
 });

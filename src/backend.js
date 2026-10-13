@@ -1,9 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
+import { backendConfigured, backendKey, backendUrl } from './backend-config.js';
 
-const url = import.meta.env.VITE_SUPABASE_URL || '';
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-export const backendConfigured = Boolean(url && key);
-export const supabase = backendConfigured ? createClient(url, key, {
+export { backendConfigured };
+export const supabase = backendConfigured ? createClient(backendUrl, backendKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 }) : null;
 

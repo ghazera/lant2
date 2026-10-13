@@ -17,7 +17,7 @@ export function enhanceExperience({lang,page,base,photos=[],preview=false}){
   const moments=document.createElement('section');moments.className='slow-days section-wrap';
   moments.innerHTML=`<div class="slow-heading"><span class="eyebrow">${w.label}</span><h2>${w.title}</h2><p>${w.text}</p></div><div class="moment-grid">${w.moments.map(([time,title,text],i)=>`<article class="moment"><div class="moment-photo photo photo-${['living','pool','manor'][i]}"><span>${time}</span></div><div class="moment-body"><i>0${i+1}</i><h3>${title}</h3><p>${text}</p></div></article>`).join('')}</div>`;
   document.querySelector('.history-teaser').before(moments);
-  const link=document.createElement('a');link.className='hero-gallery-link';link.href=`${base}domaine.html?lang=${lang}${preview?'&preview=demo':''}`;link.innerHTML=`<span>▦</span>${w.gallery}<span>↗</span>`;document.querySelector('.hero').append(link);
+  const link=document.createElement('a');link.className='hero-gallery-link';link.href=`${lang==='fr'?base:`${base}${lang}/`}domaine.html${preview?'?preview=demo':''}`;link.innerHTML=`<span>▦</span>${w.gallery}<span>↗</span>`;document.querySelector('.hero').append(link);
  }
  if(page==='tarifs'||page==='index'){
   const faq=document.createElement('section');faq.className='faq section-wrap';faq.innerHTML=`<div><span class="eyebrow">${w.faqLabel}</span><h2>${w.faq}</h2></div><div class="faq-list">${w.questions.map(([q,a])=>`<details><summary>${q}<span aria-hidden="true">+</span></summary><p>${a}</p></details>`).join('')}</div>`;
