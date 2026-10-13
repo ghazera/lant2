@@ -73,3 +73,19 @@ test('reduced motion disables drifting and the planner stays usable at 320px', a
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
+
+test('the final invitation has localized reassurance and restrained ambient motion', async ({ page }) => {
+  await page.goto('/index.html?lang=fr');
+  const cta = page.locator('.cta');
+  await cta.scrollIntoViewIfNeeded();
+  await expect(cta.locator('.cta-ambient span')).toHaveCount(3);
+  await expect(cta.locator('.cta-proof')).toContainText('Réponse personnelle');
+  await expect(cta.locator('.cta-proof')).toContainText('Demande sans engagement');
+  const box = await cta.boundingBox();
+  await page.mouse.move(box.x + box.width * .25, box.y + box.height * .4);
+  await expect(cta).toHaveCSS('--glow-x', '25%');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/index.html?lang=nl');
+  await expect(page.locator('.cta-proof')).toContainText('Persoonlijk antwoord');
+  await expect(page.locator('.cta-ambient span').first()).toHaveCSS('animation-name', 'none');
+});
