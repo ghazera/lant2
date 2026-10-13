@@ -1,60 +1,72 @@
 # Domaine de Lantuejouls
 
-Site vitrine statique en français, anglais et néerlandais. Six pages, galerie, calendrier indicatif et formulaire de demande. Aucun serveur applicatif, aucune base de données, aucun compte, aucune réservation automatique.
+Une vitrine immersive et un espace propriétaire pour gérer l’accueil au domaine. Français, anglais et néerlandais côté visiteurs ; administration en français.
 
-## Démarrer
+## Essayer immédiatement
 
-Node.js 20.19+ ou 22.12+ est nécessaire (environnement préparé avec Node.js 24).
+Avec Node.js 24 :
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Le serveur de développement écoute sur le port 5173. Pour produire le site déployable :
+Sur **votre ordinateur**, ouvrez http://localhost:5173/ pour le site et http://localhost:5173/admin.html pour le panel.
+
+Sans configuration Supabase, l’administration fonctionne en **démonstration** : demandes fictives, réservations, calendrier, modifications des tarifs, import de photos, export CSV. Les changements sont enregistrés dans IndexedDB, uniquement sur cet appareil. « Voir le site » ouvre leur aperçu explicite ; les données fictives ne modifient pas la vitrine publique.
+
+## Tester avec une vraie base locale
+
+Le guide pas à pas est dans **[docs/LOCAL.md](docs/LOCAL.md)**.
+
+Docker Desktop démarré et au moins 15 Go libres :
+
+```sh
+npm run db:start
+npm run setup:local
+npm run admin:create
+npm run dev
+```
+
+Le premier démarrage applique la migration SQL. Le script de création de compte demande votre e-mail et un mot de passe masqué ; aucun compte ou mot de passe par défaut n’existe. Relancez Vite après avoir créé `.env.local`.
+
+## Ce que fait le panel
+
+- Vue d’ensemble : demandes à traiter, séjours à venir, total des devis confirmés et nuits bloquées.
+- Demandes : recherche, filtres, ajout manuel, devis, notes privées, statuts, réponse préparée par e-mail et export CSV.
+- Calendrier : périodes manuelles, nuits confirmées, libération des dates. Une exclusion PostgreSQL empêche deux séjours de se chevaucher, y compris lors de confirmations simultanées.
+- Photothèque : ajout JPG/PNG/WebP, prévisualisation, titres, catégories, ordre, visibilité et suppression. La première photographie publiée de chaque catégorie habille le site.
+- Réglages : coordonnées, capacité, tarifs saisonniers et publication du calendrier.
+
+Une demande publique reste **À traiter** jusqu’à l’intervention du propriétaire. La confirmation est manuelle et n’envoie pas d’e-mail automatiquement. Aucun paiement n’est encaissé par le site.
+
+## Hébergement
 
 ```sh
 npm run build
-npm run preview
 ```
 
-Publier le contenu de `dist/` sur un hébergement statique. Les six fichiers HTML permettent l’accès direct à chaque page. Aucun secret ni service supplémentaire n’est nécessaire.
+Le dossier `dist/` contient les sept pages statiques. Le workflow GitHub Pages compile avec le préfixe `/location/`.
 
-## Ajouter vos informations
+Supabase fournit les données, Auth et Storage ; l’interface reste hébergeable sur GitHub Pages. Configurer uniquement les clés publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` dans `.env.local` ou dans les variables GitHub Actions avant compilation. Ne jamais utiliser une clé secrète ou `service_role` dans le navigateur.
 
-Modifier **`src/site.config.js`**, puis relancer `npm run build` :
+Les tables sont protégées par des règles d’accès : un compte connecté n’est administrateur que si son identifiant figure dans `admin_users`, table non modifiable depuis le site. Les visiteurs ne lisent que les informations du domaine, les photographies publiées et une vue des dates indisponibles sans données de voyageurs. Les demandes publiques passent par une fonction contrôlée, avec validation, identifiant anti-doublon, honeypot et limite de trois demandes par adresse e-mail et par heure.
 
-- `email` : l’adresse publique qui recevra les demandes. Tant qu’elle est vide, les formulaires permettent uniquement de copier le récapitulatif et indiquent explicitement qu’aucun e-mail n’a été envoyé.
-- `phone`, `address` : vos coordonnées publiques. La localisation actuelle indique le village de Saint-Cirgues, pas une adresse précise du domaine.
-- `prices.low`, `prices.mid`, `prices.high` : tarifs hebdomadaires en euros. `null` affiche « Sur demande ». Les périodes saisonnières exactes doivent être précisées dans les trois langues dans `src/translations.js` avant publication des tarifs.
-- `blockedDates` : tableau de dates indisponibles au format `AAAA-MM-JJ`, par exemple `['2027-07-10', '2027-07-11']`. Ajouter chaque nuit indisponible. Le jour de départ n’est pas considéré comme une nuit réservée.
-- `availabilityPublished` : laisser `false` jusqu’à ce que votre calendrier soit renseigné. Même une fois publié, toutes les demandes restent soumises à votre confirmation personnelle.
-- `coordinates` : `[latitude, longitude]` exactes, après vérification. `null` affiche une carte de la zone de Saint-Cirgues sans repère prétendant localiser la propriété.
+## Expérience et contenu
 
-Les données ne sont pas synchronisées avec un calendrier extérieur : toute mise à jour exige une recompilation et une nouvelle publication des fichiers statiques.
+Apparitions au défilement, ouverture douce de l’accueil, navigation fixe, galerie au clavier, FAQ et animations respectant la préférence « réduire les mouvements ». Les polices sont locales, aucun outil de suivi publicitaire n’est ajouté.
 
-## Demandes de séjour
+Les illustrations actuelles représentent un domaine imaginaire. Elles doivent être remplacées par les vraies photographies avant la présentation définitive du lieu. Les tarifs, coordonnées précises, histoire détaillée et conditions de séjour restent à renseigner. Les valeurs de repli de la vitrine sont dans `src/site.config.js`, les textes dans `src/translations.js`. Une fois Supabase connecté, les réglages du panel prennent priorité.
 
-Lorsque `email` est renseigné, le bouton ouvre **le logiciel de messagerie du visiteur** avec le destinataire, l’objet et le récapitulatif. Le visiteur doit envoyer lui-même son e-mail. Le site ne peut ni envoyer ni confirmer une réservation sans service d’envoi. Le récapitulatif reste également affiché pour pouvoir être copié si aucune messagerie n’est configurée.
-
-L’arrivée, le départ, le nombre de voyageurs (1 à 15), le nom, l’e-mail et le consentement sont obligatoires. Les dates passées, les séjours inversés et les nuits signalées indisponibles sont refusés.
-
-## Photographies et textes
-
-Les images actuelles sont des **illustrations générées d’un lieu imaginaire** ; elles ne représentent pas le domaine ni nécessairement les lieux touristiques cités. Leur nature illustrative est signalée sur le site. Remplacer `public/images/manoir.png` par la véritable façade. `ambiance.png` est une planche de quatre images : salon en haut à gauche, piscine en haut à droite, chambre en bas à gauche, village en bas à droite. Pour installer des photographies indépendantes, modifier les arrière-plans `.photo-*` dans `src/style.css`. Les salles de bain et la salle de jeux ont des emplacements explicitement « Photographie à venir ».
-
-Le texte historique reprend uniquement les éléments du cahier des charges. Compléter avec les informations familiales vérifiées, sans inventer de dates ou d’événements. Le nombre de chambres, les lits, les équipements détaillés et les conditions de séjour restent à préciser.
-
-Avant une publication publique, renseigner les coordonnées, remplacer les illustrations par vos photographies et compléter les mentions légales de l’exploitant selon sa situation réelle.
-
-## Vie privée et accessibilité
-
-Polices hébergées localement, aucun outil de suivi. La langue est conservée dans `localStorage`, sans données personnelles. Aucun formulaire ne transmet de données à une base de données. OpenStreetMap n’est chargé qu’au clic explicite. Les liens d’itinéraire et les offices de tourisme sont externes. Navigation au clavier, menus mobiles, champs associés à leurs labels, réduction des animations selon les préférences système.
-
-## Vérification
+## Vérifications
 
 ```sh
+npx playwright install chromium
 npm test
+npm run test:db
+npm run build -- --base=/location/
 ```
 
-Les tests Playwright vérifient les six pages dans les trois langues, la navigation, la persistance de la langue, les formulaires, les erreurs de dates, la copie du récapitulatif, les dialogues et le rendu mobile. Dans cet environnement, Chromium est installé à `/usr/bin/chromium`. Sur une autre machine, remplacer `executablePath` dans `playwright.config.js` par le chemin de Chromium ou supprimer cette option et lancer `npx playwright install chromium`.
+Les tests navigateur couvrent la vitrine, le panel, les données locales, les formulaires, les photos, les changements de langue et le mobile. La connexion et les demandes sont également vérifiées avec une API simulée. Les tests SQL exécutent la migration réelle sous PostgreSQL PGlite, avec des contrats d’identité et de stockage simulant les schémas fournis par Supabase.
+
+Le démarrage complet de Supabase Auth et Storage avec Docker doit être vérifié sur la machine locale : le cloud de développement a rencontré une limite d’espace pendant l’extraction des images. Les tests SQL ne sont pas présentés comme une validation de ces serveurs.

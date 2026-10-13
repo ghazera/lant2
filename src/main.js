@@ -8,9 +8,16 @@ import '@fontsource/dm-sans/latin-600.css';
 import './style.css';
 import { site } from './site.config.js';
 import { translations } from './translations.js';
+import { backendConfigured, loadPublicContent, sendEnquiry } from './backend.js';
+import { enhanceExperience } from './experience.js';
 
 const pages = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 const base = import.meta.env.BASE_URL;
+const demoPreview = new URLSearchParams(location.search).get('preview') === 'demo';
+let publicPhotos = [];
+let contentError = false;
+let enquirySent = false;
+const requestId = crypto.randomUUID();
 const currentPage = pages.includes(location.pathname.split('/').pop()?.replace('.html', '')) ? location.pathname.split('/').pop().replace('.html', '') : 'index';
 let lang = new URLSearchParams(location.search).get('lang');
 try { lang ||= localStorage.getItem('lantuejouls-lang'); } catch {}
@@ -20,7 +27,7 @@ let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
 let formState = {};
 const escape = value => String(value ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const lines = value => escape(value).replaceAll('\n', '<br>');
-const url = (page, hash = '') => `${base}${page === 'index' ? 'index' : page}.html?lang=${lang}${hash}`;
+const url = (page, hash = '') => `${base}${page === 'index' ? 'index' : page}.html?lang=${lang}${demoPreview?'&preview=demo':''}${hash}`;
 const iconPaths = {
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>', chevron: '<path d="m9 5 7 7-7 7"/>',
   people: '<circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 5a5 5 0 0 1 3 5"/>',
@@ -87,6 +94,18 @@ function render() {
  document.querySelector('#app').innerHTML=`${header()}<main id="main">${({index:home,domaine:domain,histoire:history,tarifs:rates,alentours:surroundings,contact})[currentPage]()}</main>${footer()}`;
  bindEvents();
  if(currentPage==='tarifs') { updateDates(); renderCalendar(); }
+ enhanceExperience({lang,page:currentPage,base,photos:publicPhotos,preview:demoPreview});
+ const f=document.querySelector('#enquiry-form');
+ if(f){
+  const trap=document.createElement('label');trap.className='honey-field';trap.setAttribute('aria-hidden','true');trap.innerHTML='<span>Website</span><input name="website" tabindex="-1" autocomplete="off">';f.prepend(trap);
+  if(backendConfigured&&!demoPreview){
+   f.querySelector('button[type=submit]').innerHTML=`${{fr:'Envoyer ma demande',en:'Send my enquiry',nl:'Mijn aanvraag versturen'}[lang]}${icon('arrow')}`;
+   f.querySelector('.form-note').textContent={fr:'Votre demande est transmise au domaine. Nous vous répondrons personnellement ; aucune réservation n’est confirmée automatiquement.',en:'Your enquiry is sent to the estate. We reply personally; no booking is confirmed automatically.',nl:'Je aanvraag wordt naar het domein verstuurd. We antwoorden persoonlijk; geen reservering wordt automatisch bevestigd.'}[lang];
+   if(enquirySent)f.querySelector('button[type=submit]').disabled=true;
+  }
+ }
+ if(backendConfigured&&!demoPreview){document.querySelector('#privacy-dialog p').textContent={fr:'Les informations du formulaire sont enregistrées pour répondre à votre demande et préparer votre séjour. Seuls les administrateurs autorisés du domaine peuvent consulter vos coordonnées et vos messages. Aucun outil de suivi publicitaire n’est utilisé. Votre langue est mémorisée dans votre navigateur et la carte externe est chargée uniquement à votre demande. Contactez le domaine pour exercer vos droits sur vos données.',en:'Form details are stored to answer your enquiry and prepare your stay. Only authorised estate administrators can access your contact details and messages. No advertising trackers are used. Your language is stored in your browser and the external map loads only on request. Contact the estate to exercise your data rights.',nl:'Formuliergegevens worden opgeslagen om je aanvraag te beantwoorden en je verblijf voor te bereiden. Alleen bevoegde beheerders kunnen je contactgegevens en berichten inzien. Er worden geen advertentietrackers gebruikt. Je taal wordt in je browser onthouden en de externe kaart wordt alleen op verzoek geladen. Neem contact op met het domein voor je rechten op je gegevens.'}[lang];}
+ if(contentError){const notice=document.createElement('p');notice.className='public-error';notice.setAttribute('role','status');notice.textContent={fr:'Les informations en direct sont temporairement indisponibles. Les tarifs et les dates doivent être confirmés auprès du domaine.',en:'Live information is temporarily unavailable. Please confirm rates and dates with the estate.',nl:'Actuele informatie is tijdelijk niet beschikbaar. Bevestig tarieven en data met het domein.'}[lang];document.querySelector('main').prepend(notice);}
 }
 function renderCalendar() {
  const locale={fr:'fr-FR',en:'en-GB',nl:'nl-NL'}[lang];
@@ -139,9 +158,32 @@ async function submitEnquiry(event) {
   if(data.departure<=data.arrival) {error.textContent=t.badDates;return;}
   if(site.blockedDates.some(d=>d>=data.arrival&&d<data.departure)) {error.textContent=t.blockedDates;return;}
  }
+ if(backendConfigured&&!demoPreview){
+  if(enquirySent)return;
+  const submit=f.querySelector('button[type=submit]');submit.disabled=true;
+  try{
+   await sendEnquiry({...data,language:lang,requestId});enquirySent=true;
+   const status=document.querySelector('#form-status');status.classList.add('submission-success');status.textContent={fr:'Votre demande a bien été transmise. Nous vous répondrons personnellement pour préparer votre séjour. Elle ne constitue pas une réservation confirmée.',en:'Your enquiry has been received. We will reply personally to prepare your stay. This is not a confirmed booking.',nl:'Je aanvraag is ontvangen. We antwoorden persoonlijk om je verblijf voor te bereiden. Dit is nog geen bevestigde reservering.'}[lang];
+  }catch(err){error.textContent={fr:'Votre demande n’a pas pu être envoyée. Vérifiez les dates et réessayez dans un instant, ou contactez directement le domaine.',en:'Your enquiry could not be sent. Check your dates and try again shortly, or contact the estate directly.',nl:'Je aanvraag kon niet worden verstuurd. Controleer je data en probeer het later opnieuw, of neem rechtstreeks contact op met het domein.'}[lang];submit.disabled=false;}
+  return;
+ }
  const body=[t.subject,'',`${t.name} : ${data.name}`,`${t.email} : ${data.email}`,data.phone?`${t.phone} : ${data.phone}`:'',f.dataset.booking==='true'?`${t.arrival} : ${data.arrival}\n${t.departure} : ${data.departure}\n${t.people} : ${data.people}`:'', '', `${t.message}\n${data.message||'—'}`].filter(v=>v!==null).join('\n');
  const summary=document.querySelector('#summary'); summary.hidden=false;summary.querySelector('textarea').value=body;
  if(site.email) {location.href=`mailto:${encodeURIComponent(site.email)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(body)}`;document.querySelector('#form-status').textContent=t.formNote;}
  else {try{await navigator.clipboard.writeText(body);document.querySelector('#form-status').textContent=t.copied;}catch{document.querySelector('#form-status').textContent=t.copyError;summary.querySelector('textarea').select();}}
 }
 render();
+async function hydrateContent(){
+ if(!backendConfigured&&!demoPreview)return;
+ try{
+  const content=demoPreview?await (await import('./admin/data.js')).loadDemo():await loadPublicContent();
+  const settings=content.settings||{};
+  for(const key of ['email','phone','address','capacity','prices','availabilityPublished','coordinates']){if(settings[key]!==undefined)site[key]=settings[key];}
+  publicPhotos=content.photos||[];
+  site.blockedDates=[...site.blockedDates];
+  for(const b of content.blocks||[]){for(let d=new Date(`${b.start_date}T12:00:00`),i=0;d<new Date(`${b.end_date}T12:00:00`)&&i<366;d.setDate(d.getDate()+1),i++){site.blockedDates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);}}
+ }catch{contentError=true;}
+ const f=document.querySelector('form');if(f)formState=Object.fromEntries(new FormData(f));
+ render();
+}
+hydrateContent();
