@@ -10,6 +10,7 @@ import { site } from './site.config.js';
 import { translations } from './translations.js';
 import { backendConfigured, loadPublicContent, sendEnquiry } from './backend.js';
 import { enhanceExperience } from './experience.js';
+import { enhanceStayJourney, readStayDetails } from './stay-journey.js';
 
 const pages = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 const base = import.meta.env.BASE_URL;
@@ -24,7 +25,8 @@ try { lang ||= localStorage.getItem('lantuejouls-lang'); } catch {}
 if (!translations[lang]) lang = 'fr';
 let t = translations[lang];
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-let formState = {};
+let formState = readStayDetails(location.search, site.capacity);
+if (formState.arrival) calendarMonth = new Date(`${formState.arrival.slice(0, 7)}-01T12:00:00`);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const lines = value => escape(value).replaceAll('\n', '<br>');
 const url = (page, hash = '') => `${base}${page === 'index' ? 'index' : page}.html?lang=${lang}${demoPreview?'&preview=demo':''}${hash}`;
@@ -95,6 +97,7 @@ function render() {
  bindEvents();
  if(currentPage==='tarifs') { updateDates(); renderCalendar(); }
  enhanceExperience({lang,page:currentPage,base,photos:publicPhotos,preview:demoPreview});
+ enhanceStayJourney({lang,page:currentPage,base,preview:demoPreview,capacity:site.capacity,formState});
  const f=document.querySelector('#enquiry-form');
  if(f){
   const trap=document.createElement('label');trap.className='honey-field';trap.setAttribute('aria-hidden','true');trap.innerHTML='<span>Website</span><input name="website" tabindex="-1" autocomplete="off">';f.prepend(trap);

@@ -56,6 +56,8 @@ Les tables sont protégées par des règles d’accès : un compte connecté n�
 
 Apparitions au défilement, ouverture douce de l’accueil, navigation fixe, galerie au clavier, FAQ et animations respectant la préférence « réduire les mouvements ». Les polices sont locales, aucun outil de suivi publicitaire n’est ajouté.
 
+Le préparateur de séjour sur l’accueil transmet les dates et le nombre de voyageurs au formulaire, qui affiche un récapitulatif actualisé. Des accès directs aux photos, tarifs et itinéraires facilitent la visite. Le raccourci flottant de réservation s’efface devant les formulaires et le menu mobile. Reflets au survol, léger mouvement de la photo d’ouverture sur ordinateur et transitions de pages compatibles avec le navigateur complètent l’expérience, sans animation en boucle ni défilement imposé.
+
 Les illustrations actuelles représentent un domaine imaginaire. Elles doivent être remplacées par les vraies photographies avant la présentation définitive du lieu. Les tarifs, coordonnées précises, histoire détaillée et conditions de séjour restent à renseigner. Les valeurs de repli de la vitrine sont dans `src/site.config.js`, les textes dans `src/translations.js`. Une fois Supabase connecté, les réglages du panel prennent priorité.
 
 ## Vérifications
