@@ -68,7 +68,9 @@ test('multilingual content and social links are editable and visible in preview'
 });
 
 test('photographs can be uploaded, edited, previewed and deleted',async({page,context})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));await visit(page,'photos');
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.evaluate(()=>Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined}));
+ await visit(page,'photos');
  await page.locator('.page-title [data-action="upload"]').click();
  await page.locator('input[type=file]').setInputFiles('public/images/manoir.png');
  await page.locator('#upload-form [name="title"]').fill('Notre façade au soleil');

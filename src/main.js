@@ -12,6 +12,7 @@ import { backendConfigured, loadPublicContent, sendEnquiry } from './public-back
 import { enhanceExperience } from './experience.js';
 import { enhanceStayJourney, readStayDetails } from './stay-journey.js';
 import { applyRuntimeSeo } from './seo-runtime.js';
+import { createId } from './uuid.js';
 
 const pages = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 const base = import.meta.env.BASE_URL;
@@ -20,17 +21,7 @@ let publicPhotos = [];
 let contentError = false;
 let enquirySent = false;
 let ambientLoaded = false, ambientObserver;
-function createRequestId() {
- if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
- const bytes = new Uint8Array(16);
- if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
- else for (let index = 0; index < bytes.length; index++) bytes[index] = Math.floor(Math.random() * 256);
- bytes[6] = (bytes[6] & 15) | 64;
- bytes[8] = (bytes[8] & 63) | 128;
- const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
- return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
-}
-const requestId = createRequestId();
+const requestId = createId();
 const pathParts = location.pathname.split('/').filter(Boolean);
 const filename = pathParts.at(-1)?.replace('.html', '');
 const currentPage = pages.includes(filename) ? filename : 'index';
