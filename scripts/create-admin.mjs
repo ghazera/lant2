@@ -26,10 +26,11 @@ async function existingUser(client,email) {
 
 try {
   const production=process.argv.includes('--production');
+  const allowHttp=process.argv.includes('--allow-http');
   const config=production?{API_URL:process.env.SUPABASE_URL,SERVICE_ROLE_KEY:process.env.SUPABASE_SERVICE_ROLE_KEY}:localCredentials();
   if(!config.API_URL||!config.SERVICE_ROLE_KEY)throw new Error('En production, renseignez SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY dans le terminal.');
   const parsedUrl=new URL(config.API_URL);
-  if(production&&parsedUrl.protocol!=='https:')throw new Error('La connexion à Supabase hébergé doit utiliser HTTPS.');
+  if(production&&parsedUrl.protocol!=='https:'&&!(allowHttp&&parsedUrl.protocol==='http:'))throw new Error('Utilisez HTTPS, ou ajoutez --allow-http uniquement pour la configuration initiale sur votre VPS.');
   const prompt=createInterface({input:process.stdin,output:process.stdout});
   const email=(process.env.ADMIN_EMAIL||(await prompt.question('Adresse e-mail du propriétaire : '))).trim();prompt.close();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Adresse e-mail invalide.');

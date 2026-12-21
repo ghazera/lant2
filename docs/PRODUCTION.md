@@ -1,12 +1,24 @@
-# Mise en production sur un VPS vierge
+# Mise en production sur un VPS vierge avec Supabase auto-hébergé
 
-Architecture retenue : Nginx sert le site statique. Supabase hébergé gère la base, les comptes et les photos. Une fonction Supabase enregistre les demandes et Resend envoie le récapitulatif au propriétaire. Docker n’est pas nécessaire sur le VPS.
+Architecture : Nginx sert le site statique. Docker Compose exécute Supabase, PostgreSQL, Auth, Storage et la fonction de demande de réservation. Les photos sont stockées sur le VPS. Resend envoie uniquement la notification e-mail au propriétaire.
 
-Le site peut d’abord être utilisé avec `http://IP_DU_VPS`. Le nom de domaine et HTTPS sont ajoutés à la fin, lorsque le domaine est réservé.
+Le site peut d’abord être utilisé avec `http://IP_DU_VPS`. Le nom de domaine et HTTPS sont ajoutés ensuite. Remplacez `IP_DU_VPS` dans toutes les commandes par l’adresse IPv4 publique du serveur.
 
-## 1. Installer Ubuntu/Debian et télécharger le projet
+## 1. Vérifier le serveur
 
-Remplacez `IP_DU_VPS` dans toutes les commandes par l’adresse IPv4 publique du serveur. Connectez-vous au VPS avec un utilisateur disposant de `sudo`, puis exécutez :
+Système conseillé : Ubuntu 24.04 LTS ou Debian 12/13, avec un utilisateur disposant de `sudo`.
+
+```bash
+free -h
+nproc
+df -h /
+```
+
+Supabase demande au minimum 4 Go de RAM, 2 CPU et 40 Go SSD. Pour une marge confortable : 8 Go de RAM, 4 CPU et 80 Go SSD.
+
+## 2. Installer les outils et télécharger le site
+
+La version du dépôt GitHub doit contenir `supabase/functions/submit-enquiry/index.ts`, `deploy/nginx.conf` et l’option `--allow-http` de `scripts/create-admin.mjs`.
 
 ```bash
 sudo apt update
@@ -22,88 +34,165 @@ sudo chown -R "$USER":"$USER" /var/www/lantuejouls
 git clone https://github.com/ghazera/lant2.git /var/www/lantuejouls/app
 cd /var/www/lantuejouls/app
 npm ci
-npx playwright install --with-deps chromium
 ```
 
-## 2. Créer et migrer Supabase
+## 3. Installer Supabase auto-hébergé
 
-Créez un projet sur [supabase.com](https://supabase.com), puis relevez dans **Project Settings → API** :
+Les commandes suivantes utilisent la version `self-hosted/v0.8.6`, conformément au guide officiel de Supabase.
 
-- l’URL du projet, sous la forme `https://VOTRE_REF.supabase.co` ;
-- la clé publique `anon` ou `publishable` ;
-- la clé `service_role`, utilisée uniquement dans le terminal de création du compte.
+```bash
+sudo mkdir -p /opt/supabase
+sudo chown "$USER":"$USER" /opt/supabase
+cd /opt/supabase
+curl -fsSL https://supabase.link/setup.sh -o setup.sh
+less setup.sh
+sh setup.sh --ref self-hosted/v0.8.6
+```
 
-Toujours sur le VPS :
+Répondre aux questions avec les valeurs suivantes :
+
+```text
+SUPABASE_PUBLIC_URL : http://IP_DU_VPS:8000
+API_EXTERNAL_URL    : http://IP_DU_VPS:8000/auth/v1
+SITE_URL            : http://IP_DU_VPS
+PROXY_DOMAIN        : valeur proposée, sans effet tant que le proxy Docker n’est pas activé
+```
+
+Le script installe Docker, télécharge Supabase et génère les mots de passe et clés. Si le compte vient d’être ajouté au groupe `docker`, fermer la session SSH et se reconnecter avant de continuer.
+
+Avant le premier démarrage, désactiver les inscriptions publiques et limiter les ports PostgreSQL au VPS :
+
+```bash
+cd /opt/supabase/supabase-project
+sed -i 's/^DISABLE_SIGNUP=.*/DISABLE_SIGNUP=true/' .env
+sed -i \
+  -e 's|- ${POSTGRES_PORT}:5432|- 127.0.0.1:${POSTGRES_PORT}:5432|' \
+  -e 's|- ${POOLER_PROXY_PORT_TRANSACTION}:6543|- 127.0.0.1:${POOLER_PROXY_PORT_TRANSACTION}:6543|' \
+  docker-compose.yml
+docker compose config >/dev/null
+sh run.sh start
+docker compose ps
+sh run.sh secrets
+```
+
+Les services doivent passer à `Up (healthy)`. Conserver précieusement la sortie de `sh run.sh secrets` dans un gestionnaire de mots de passe :
+
+- `DASHBOARD_PASSWORD` : Studio, avec l’utilisateur `supabase` par défaut ;
+- `SUPABASE_PUBLISHABLE_KEY` : clé publique du site ;
+- `SUPABASE_SECRET_KEY` : clé secrète pour la création de l’administrateur ;
+- `POSTGRES_PASSWORD` : sauvegarde et administration de PostgreSQL.
+
+Studio est temporairement accessible sur **http://IP_DU_VPS:8000**. Ne jamais lancer `reset.sh` sur une installation contenant des données : cette commande supprime la base et les photos.
+
+## 4. Appliquer les migrations du domaine
+
+Le port 5432 est celui du pooler Supavisor. Son identifiant de locataire doit être ajouté au nom d’utilisateur PostgreSQL.
+
+```bash
+cd /opt/supabase/supabase-project
+POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)
+POOLER_TENANT_ID=$(sed -n 's/^POOLER_TENANT_ID=//p' .env)
+cd /var/www/lantuejouls/app
+npx supabase db push \
+  --db-url "postgresql://postgres.${POOLER_TENANT_ID}@127.0.0.1:5432/postgres" \
+  --password "$POSTGRES_PASSWORD" \
+  --yes
+unset POSTGRES_PASSWORD POOLER_TENANT_ID
+```
+
+Cette commande applique les tables, politiques de sécurité, fonctions SQL et le bucket `domain-photos`. Ne pas lancer `supabase db reset` en production.
+
+Créer ensuite la configuration publique du site :
 
 ```bash
 cd /var/www/lantuejouls/app
-npx supabase login
-npx supabase link --project-ref VOTRE_REF
-npm run db:push
 cp .env.example .env.production.local
 nano .env.production.local
 ```
 
-`npx supabase login` affiche une adresse et un code à utiliser dans votre navigateur. Dans `.env.production.local`, renseignez uniquement les trois valeurs **publiques** :
+Contenu :
 
 ```dotenv
-VITE_SUPABASE_URL=https://VOTRE_REF.supabase.co
-VITE_SUPABASE_ANON_KEY=VOTRE_CLE_PUBLIQUE
+VITE_SUPABASE_URL=http://IP_DU_VPS:8000
+VITE_SUPABASE_ANON_KEY=CLE_SUPABASE_PUBLISHABLE_KEY
 VITE_SITE_ORIGIN=http://IP_DU_VPS
 ```
 
-La commande `db:push` applique les migrations sans effacer les données existantes. Ne lancez pas `supabase db reset` sur la base de production.
+Ce fichier ne doit contenir aucune clé secrète ou `service_role`.
 
-## 3. Créer l’accès administrateur
-
-Utilisez la clé `service_role` uniquement dans ce terminal, jamais dans `.env.production.local`, Git ou une variable `VITE_*` :
+## 5. Créer l’accès propriétaire
 
 ```bash
 cd /var/www/lantuejouls/app
-export SUPABASE_URL="https://VOTRE_REF.supabase.co"
-read -rsp "Clé service_role Supabase : " SUPABASE_SERVICE_ROLE_KEY; echo
+export SUPABASE_URL="http://IP_DU_VPS:8000"
+read -rsp "Clé SUPABASE_SECRET_KEY : " SUPABASE_SERVICE_ROLE_KEY; echo
 export SUPABASE_SERVICE_ROLE_KEY
 export PUBLIC_SITE_URL="http://IP_DU_VPS"
-npm run admin:create -- --production
+npm run admin:create -- --production --allow-http
 unset SUPABASE_SERVICE_ROLE_KEY
 ```
 
-Saisissez votre e-mail, puis un mot de passe d’au moins 12 caractères. Le script affiche l’identifiant et l’UUID du propriétaire. Il peut aussi attribuer l’accès à un compte Auth existant et réinitialiser son mot de passe.
+Saisir l’adresse e-mail du propriétaire, puis un mot de passe d’au moins 12 caractères. Le script confirme le compte, l’ajoute à `admin_users` et affiche son UUID.
 
-Connexion temporaire : **http://IP_DU_VPS/admin.html**.
+Identifiants du panel :
 
-## 4. Activer l’e-mail de notification
+- adresse : **http://IP_DU_VPS/admin.html** après la publication du site ;
+- identifiant : l’adresse e-mail saisie ;
+- mot de passe : celui choisi dans le terminal.
 
-Créez un compte sur [resend.com](https://resend.com) et une clé API d’envoi. Sans nom de domaine, conservez l’expéditeur de test `Domaine de Lantuejouls <onboarding@resend.dev>` utilisé par défaut. Resend limite alors les destinataires, généralement à l’adresse du compte Resend.
+L’option `--allow-http` sert uniquement à cette installation initiale par IP. Elle doit disparaître des commandes une fois HTTPS actif.
+
+## 6. Activer la fonction de réservation et Resend
+
+Créer un compte sur [resend.com](https://resend.com), puis une clé API avec la permission d’envoi. Sans nom de domaine, utiliser l’expéditeur de test `onboarding@resend.dev` : Resend limite alors l’envoi à l’adresse associée au compte Resend.
+
+Copier la fonction dans Supabase :
+
+```bash
+mkdir -p /opt/supabase/supabase-project/volumes/functions/submit-enquiry
+cp /var/www/lantuejouls/app/supabase/functions/submit-enquiry/index.ts \
+  /opt/supabase/supabase-project/volumes/functions/submit-enquiry/index.ts
+cd /opt/supabase/supabase-project
+nano .env.functions
+```
+
+Contenu :
+
+```dotenv
+RESEND_API_KEY=re_VOTRE_CLE_RESEND
+PUBLIC_SITE_URL=http://IP_DU_VPS
+EMAIL_FROM=Domaine de Lantuejouls <onboarding@resend.dev>
+```
+
+Puis :
+
+```bash
+chmod 600 .env.functions
+nano docker-compose.yml
+```
+
+Dans le service `functions:`, juste sous `container_name: supabase-edge-functions`, ajouter :
+
+```yaml
+    env_file:
+      - .env.functions
+```
+
+Supabase fournit déjà `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` à la fonction via le réseau Docker. Recréer le service pour charger le fichier d’environnement :
+
+```bash
+cd /opt/supabase/supabase-project
+docker compose config >/dev/null
+sh run.sh recreate functions
+docker compose ps functions
+```
+
+Le destinataire des notifications est l’adresse renseignée dans **Le site & les tarifs → E-mail de contact** du panel. Une demande reste enregistrée dans le panel même si Resend ne peut pas envoyer l’e-mail.
+
+## 7. Compiler et publier le site
 
 ```bash
 cd /var/www/lantuejouls/app
-read -rsp "Clé API Resend : " RESEND_API_KEY; echo
-export RESEND_API_KEY
-npx supabase secrets set \
-  RESEND_API_KEY="$RESEND_API_KEY" \
-  PUBLIC_SITE_URL="http://IP_DU_VPS" \
-  --project-ref VOTRE_REF
-unset RESEND_API_KEY
-npm run functions:deploy -- --project-ref VOTRE_REF
-```
-
-Le destinataire est l’adresse enregistrée dans **Le site & les tarifs → E-mail de contact**. La demande reste enregistrée et visible dans le panel si Resend est indisponible.
-
-Après la réservation du domaine, vérifiez-le dans Resend et définissez un expéditeur définitif :
-
-```bash
-npx supabase secrets set \
-  EMAIL_FROM="Domaine de Lantuejouls <reservations@domainedelantuejouls.fr>" \
-  PUBLIC_SITE_URL="https://domainedelantuejouls.fr" \
-  --project-ref VOTRE_REF
-```
-
-## 5. Compiler et configurer Nginx
-
-```bash
-cd /var/www/lantuejouls/app
-npm test
 npm run test:db
 npm run build
 rsync -a --delete dist/ /var/www/lantuejouls/current/
@@ -116,77 +205,174 @@ sudo systemctl reload nginx
 
 sudo ufw allow OpenSSH
 sudo ufw allow 'Nginx Full'
+sudo ufw allow 8000/tcp
 sudo ufw --force enable
+sudo ufw status verbose
 ```
 
-La configuration `deploy/nginx.conf` utilise `server_name _;` et répond donc à l’adresse IP comme au futur domaine. Ouvrez **http://IP_DU_VPS**, puis envoyez une demande depuis **Tarifs & réservation** et vérifiez sa présence dans le panel.
+La liaison de PostgreSQL à `127.0.0.1` est indispensable : Docker peut publier ses ports indépendamment d’UFW. Ne pas ouvrir 5432 ou 6543.
 
-L’accès administrateur par simple HTTP convient uniquement à la configuration initiale. Activez HTTPS avant d’utiliser régulièrement le panel ou de communiquer l’adresse publiquement.
+Adresses temporaires :
 
-## 6. Ajouter le nom de domaine et HTTPS
+- site : **http://IP_DU_VPS** ;
+- administration du domaine : **http://IP_DU_VPS/admin.html** ;
+- Studio et API Supabase : **http://IP_DU_VPS:8000**.
 
-Après avoir réservé le domaine, créez chez le registrar :
+Le HTTP convient seulement à la mise en route. Les identifiants du panel et de Studio doivent être protégés par HTTPS avant une utilisation régulière.
 
-- un enregistrement `A` pour `domainedelantuejouls.fr` vers l’adresse IPv4 du VPS ;
-- un enregistrement `A` pour `www` vers cette même adresse ;
-- facultativement, les enregistrements `AAAA` si le VPS dispose d’IPv6 correctement configuré.
+## 8. Vérifier le fonctionnement réel
 
-Modifiez `server_name` dans la configuration Nginx :
+Dans le panel, renseigner d’abord l’e-mail de contact, le téléphone, l’adresse et les tarifs. Puis vérifier :
+
+1. connexion au panel avec l’e-mail et le mot de passe choisis ;
+2. ajout d’une photo et affichage sur le site après publication ;
+3. envoi d’une demande depuis **Tarifs & réservation** ;
+4. présence de la demande dans le panel et réception de l’e-mail Resend ;
+5. confirmation manuelle de la demande ;
+6. apparition des dates dans le calendrier public et impossibilité de réserver un chevauchement ;
+7. affichage correct en français, anglais et néerlandais, sur téléphone et ordinateur.
+
+En cas d’erreur :
 
 ```bash
-sudo nano /etc/nginx/sites-available/lantuejouls.conf
+cd /opt/supabase/supabase-project
+docker compose ps
+sh run.sh logs functions
+sh run.sh logs storage
+sh run.sh logs auth
 ```
 
-Remplacez :
+Pour vérifier que la fonction démarre sans créer de demande :
 
-```nginx
-server_name _;
+```bash
+read -rp "Clé SUPABASE_PUBLISHABLE_KEY : " SUPABASE_PUBLISHABLE_KEY
+curl -X POST http://127.0.0.1:8000/functions/v1/submit-enquiry \
+  -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+  -H 'Content-Type: application/json' \
+  -d '{"website":"controle-technique"}'
+unset SUPABASE_PUBLISHABLE_KEY
 ```
 
-par :
+La réponse attendue est `{"ok":true}`.
+
+## 9. Sauvegarder la base, les photos et les clés
+
+```bash
+sudo install -d -m 700 /var/backups/lantuejouls
+cd /opt/supabase/supabase-project
+docker compose exec -T db pg_dump -U postgres -d postgres \
+  | sudo tee "/var/backups/lantuejouls/database-$(date +%F).sql" >/dev/null
+sudo tar -C /opt/supabase/supabase-project/volumes \
+  -czf "/var/backups/lantuejouls/photos-$(date +%F).tar.gz" storage
+sudo cp .env "/var/backups/lantuejouls/supabase-env-$(date +%F)"
+```
+
+Copier régulièrement ces sauvegardes sur une autre machine. Le fichier `.env` contient tous les secrets et doit rester dans le répertoire de sauvegarde accessible au seul administrateur.
+
+## 10. Ajouter ensuite le nom de domaine et HTTPS
+
+Créer chez le registrar trois enregistrements `A` vers l’IPv4 du VPS :
+
+- `domainedelantuejouls.fr` ;
+- `www.domainedelantuejouls.fr` ;
+- `api.domainedelantuejouls.fr`.
+
+Dans `/etc/nginx/sites-available/lantuejouls.conf`, remplacer `server_name _;` par :
 
 ```nginx
 server_name domainedelantuejouls.fr www.domainedelantuejouls.fr;
 ```
 
-Puis configurez l’adresse publique, recompilez et activez le certificat :
+Créer `/etc/nginx/sites-available/supabase.conf` :
+
+```nginx
+server {
+    listen 80;
+    server_name api.domainedelantuejouls.fr;
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+```
+
+Activer ce site et limiter la passerelle Supabase au loopback. Dans `/opt/supabase/supabase-project/docker-compose.yml`, remplacer le port du service `api-gw` :
+
+```yaml
+      - ${API_GW_HTTP_PORT:-${KONG_HTTP_PORT:-8000}}:8000/tcp
+```
+
+par :
+
+```yaml
+      - 127.0.0.1:${API_GW_HTTP_PORT:-${KONG_HTTP_PORT:-8000}}:8000/tcp
+```
+
+Puis mettre à jour toutes les URL :
 
 ```bash
+sudo ln -sfn /etc/nginx/sites-available/supabase.conf /etc/nginx/sites-enabled/supabase.conf
+sudo nginx -t
+sudo systemctl reload nginx
+
+cd /opt/supabase/supabase-project
+nano .env
+```
+
+```dotenv
+SUPABASE_PUBLIC_URL=https://api.domainedelantuejouls.fr
+API_EXTERNAL_URL=https://api.domainedelantuejouls.fr/auth/v1
+SITE_URL=https://domainedelantuejouls.fr
+PROXY_DOMAIN=api.domainedelantuejouls.fr
+```
+
+Dans `.env.functions`, remplacer `PUBLIC_SITE_URL` par `https://domainedelantuejouls.fr`. Après vérification du domaine dans Resend, remplacer également `EMAIL_FROM` par `Domaine de Lantuejouls <reservations@domainedelantuejouls.fr>`.
+
+Dans `/var/www/lantuejouls/app/.env.production.local` :
+
+```dotenv
+VITE_SUPABASE_URL=https://api.domainedelantuejouls.fr
+VITE_SUPABASE_ANON_KEY=CLE_SUPABASE_PUBLISHABLE_KEY
+VITE_SITE_ORIGIN=https://domainedelantuejouls.fr
+```
+
+Appliquer la configuration et les certificats :
+
+```bash
+cd /opt/supabase/supabase-project
+sh run.sh recreate
+
 cd /var/www/lantuejouls/app
-nano .env.production.local
-# VITE_SITE_ORIGIN=https://domainedelantuejouls.fr
 npm run build
 rsync -a --delete dist/ /var/www/lantuejouls/current/
 
-sudo nginx -t
-sudo systemctl reload nginx
 sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d domainedelantuejouls.fr -d www.domainedelantuejouls.fr
+sudo certbot --nginx \
+  -d domainedelantuejouls.fr \
+  -d www.domainedelantuejouls.fr \
+  -d api.domainedelantuejouls.fr
 sudo certbot renew --dry-run
-
-npx supabase secrets set PUBLIC_SITE_URL="https://domainedelantuejouls.fr" --project-ref VOTRE_REF
+sudo ufw delete allow 8000/tcp
 ```
 
-L’administration devient **https://domainedelantuejouls.fr/admin.html**. Ajoutez ensuite les vraies photos, les tarifs, l’adresse et les liens sociaux.
+Vérifier ensuite le site, Studio et une nouvelle demande en HTTPS. L’administration devient **https://domainedelantuejouls.fr/admin.html** et Studio **https://api.domainedelantuejouls.fr**.
 
-## 7. Mettre à jour le site
+## 11. Mettre à jour le site
 
 ```bash
 cd /var/www/lantuejouls/app
 git pull
 npm ci
-npm test
 npm run test:db
 npm run build
 rsync -a --delete dist/ /var/www/lantuejouls/current/
 ```
 
-Après l’ajout de migrations ou de modifications de la fonction e-mail :
-
-```bash
-npx supabase link --project-ref VOTRE_REF
-npm run db:push
-npm run functions:deploy -- --project-ref VOTRE_REF
-```
-
-Sauvegardez la base et le bucket `domain-photos` depuis Supabase. Les fichiers du VPS peuvent être reconstruits depuis Git ; les demandes, comptes et photographies du domaine se trouvent chez Supabase.
+Après ajout d’une migration, reprendre la commande `supabase db push` de la section 4. Après modification de la fonction, la copier à nouveau dans `volumes/functions/submit-enquiry/` puis exécuter `sh run.sh restart functions`. Après modification de `.env.functions`, utiliser `sh run.sh recreate functions`.
