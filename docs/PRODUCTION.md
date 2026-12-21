@@ -52,8 +52,8 @@ sh setup.sh --ref self-hosted/v0.8.6
 Répondre aux questions avec les valeurs suivantes :
 
 ```text
-SUPABASE_PUBLIC_URL : http://IP_DU_VPS:8000
-API_EXTERNAL_URL    : http://IP_DU_VPS:8000/auth/v1
+SUPABASE_PUBLIC_URL : http://IP_DU_VPS
+API_EXTERNAL_URL    : http://IP_DU_VPS/auth/v1
 SITE_URL            : http://IP_DU_VPS
 PROXY_DOMAIN        : valeur proposée, sans effet tant que le proxy Docker n’est pas activé
 ```
@@ -69,6 +69,7 @@ sed -i \
   -e 's|- ${POSTGRES_PORT}:5432|- 127.0.0.1:${POSTGRES_PORT}:5432|' \
   -e 's|- ${POOLER_PROXY_PORT_TRANSACTION}:6543|- 127.0.0.1:${POOLER_PROXY_PORT_TRANSACTION}:6543|' \
   docker-compose.yml
+sed -i 's|- ${API_GW_HTTP_PORT:-${KONG_HTTP_PORT:-8000}}:8000/tcp|- 127.0.0.1:${API_GW_HTTP_PORT:-${KONG_HTTP_PORT:-8000}}:8000/tcp|' docker-compose.yml
 docker compose config >/dev/null
 sh run.sh start
 docker compose ps
@@ -82,7 +83,7 @@ Les services doivent passer à `Up (healthy)`. Conserver précieusement la sorti
 - `SUPABASE_SECRET_KEY` : clé secrète pour la création de l’administrateur ;
 - `POSTGRES_PASSWORD` : sauvegarde et administration de PostgreSQL.
 
-Studio est temporairement accessible sur **http://IP_DU_VPS:8000**. Ne jamais lancer `reset.sh` sur une installation contenant des données : cette commande supprime la base et les photos.
+Studio reste limité au VPS. Pour l’ouvrir, lancer `ssh -L 8000:127.0.0.1:8000 root@IP_DU_VPS` depuis son ordinateur, puis visiter **http://127.0.0.1:8000**. Ne jamais lancer `reset.sh` sur une installation contenant des données : cette commande supprime la base et les photos.
 
 ## 4. Appliquer les migrations du domaine
 
@@ -94,8 +95,7 @@ POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env)
 POOLER_TENANT_ID=$(sed -n 's/^POOLER_TENANT_ID=//p' .env)
 cd /var/www/lantuejouls/app
 npx supabase db push \
-  --db-url "postgresql://postgres.${POOLER_TENANT_ID}@127.0.0.1:5432/postgres" \
-  --password "$POSTGRES_PASSWORD" \
+  --db-url "postgresql://postgres.${POOLER_TENANT_ID}:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres?sslmode=disable" \
   --yes
 unset POSTGRES_PASSWORD POOLER_TENANT_ID
 ```
@@ -113,7 +113,7 @@ nano .env.production.local
 Contenu :
 
 ```dotenv
-VITE_SUPABASE_URL=http://IP_DU_VPS:8000
+VITE_SUPABASE_URL=http://IP_DU_VPS
 VITE_SUPABASE_ANON_KEY=CLE_SUPABASE_PUBLISHABLE_KEY
 VITE_SITE_ORIGIN=http://IP_DU_VPS
 ```
@@ -124,7 +124,7 @@ Ce fichier ne doit contenir aucune clé secrète ou `service_role`.
 
 ```bash
 cd /var/www/lantuejouls/app
-export SUPABASE_URL="http://IP_DU_VPS:8000"
+export SUPABASE_URL="http://IP_DU_VPS"
 read -rsp "Clé SUPABASE_SECRET_KEY : " SUPABASE_SERVICE_ROLE_KEY; echo
 export SUPABASE_SERVICE_ROLE_KEY
 export PUBLIC_SITE_URL="http://IP_DU_VPS"
@@ -205,7 +205,6 @@ sudo systemctl reload nginx
 
 sudo ufw allow OpenSSH
 sudo ufw allow 'Nginx Full'
-sudo ufw allow 8000/tcp
 sudo ufw --force enable
 sudo ufw status verbose
 ```
@@ -216,7 +215,8 @@ Adresses temporaires :
 
 - site : **http://IP_DU_VPS** ;
 - administration du domaine : **http://IP_DU_VPS/admin.html** ;
-- Studio et API Supabase : **http://IP_DU_VPS:8000**.
+- API Supabase : **http://IP_DU_VPS** via Nginx ;
+- Studio : **http://127.0.0.1:8000** pendant le tunnel SSH indiqué plus haut.
 
 Le HTTP convient seulement à la mise en route. Les identifiants du panel et de Studio doivent être protégés par HTTPS avant une utilisation régulière.
 
@@ -359,7 +359,6 @@ sudo certbot --nginx \
   -d www.domainedelantuejouls.fr \
   -d api.domainedelantuejouls.fr
 sudo certbot renew --dry-run
-sudo ufw delete allow 8000/tcp
 ```
 
 Vérifier ensuite le site, Studio et une nouvelle demande en HTTPS. L’administration devient **https://domainedelantuejouls.fr/admin.html** et Studio **https://api.domainedelantuejouls.fr**.

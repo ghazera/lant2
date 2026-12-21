@@ -3,6 +3,14 @@ import { test, expect } from '@playwright/test';
 const futureYear = new Date().getFullYear() + 1;
 const arrival = `${futureYear}-06-12`, departure = `${futureYear}-06-19`;
 
+test('the enquiry renders when HTTP does not provide crypto.randomUUID', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined }));
+  await page.goto('/tarifs.html?lang=fr');
+  await expect(page.locator('#enquiry-form')).toBeVisible();
+  await page.locator('#enquiry-form [name=name]').fill('Test HTTP');
+  await expect(page.locator('#enquiry-form [name=name]')).toHaveValue('Test HTTP');
+});
+
 test('home planner carries dates, guests, language and demo preview into the enquiry', async ({ page }) => {
   await page.goto('/index.html?lang=fr&preview=demo');
   await expect(page.locator('.site-preview-banner')).toBeVisible();
