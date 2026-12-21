@@ -5,7 +5,7 @@
 Installez Node.js 24, puis ouvrez un terminal sur votre ordinateur :
 
 ```sh
-git clone https://github.com/ghazera/location.git
+git clone https://github.com/ghazera/lant2.git
 cd location
 npm ci
 npm run dev
