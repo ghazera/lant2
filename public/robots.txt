@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /location/admin.html
+Disallow: /admin
+Disallow: /admin.html
 
-Sitemap: https://ghazera.github.io/location/sitemap.xml
+Sitemap: https://domainedelantuejouls.fr/sitemap.xml

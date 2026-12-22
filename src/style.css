@@ -14,3 +14,70 @@
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}.button:hover,.card-photo:hover .photo,.gallery-photo:hover .photo{transform:none}}
 
 .section-ornament .icon{width:55px;height:55px;stroke-width:.8;transform:rotate(-25deg)}.cta-decoration .icon{width:340px;height:340px;stroke-width:.6;transform:rotate(-20deg)}.photo-placeholder{height:100%;width:100%;background:#eaece1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;color:#7e8c6e}.photo-placeholder>.icon{width:55px;height:55px;stroke-width:.8}.photo-placeholder>span{font-size:11px;letter-spacing:1px}#lightbox-photo .photo-placeholder{height:100%}
+
+body { font-size: 16px; }
+.booking-layout > *, .calendar-section, .enquiry, .form-row > * { min-width: 0; }
+p { color: #535e50; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #647d46; outline-offset: 4px; }
+.desktop-nav a { font-size: 12px; color: #495348; }
+.header-book, .button { font-size: 13px; }
+.eyebrow { font-size: 11px; color: #526047; }
+.hero-content p { font-size: 16px; line-height: 1.75; color: #fff; }
+.hero-eyebrow { font-size: 11px; }
+.hero-secondary { font-size: 13px; }
+.hero-location, .hero-illustration { font-size: 10px; }
+.facts > div { font-size: 13px; color: #465240; }
+.intro-copy > p { max-width: 480px; font-size: 16px; }
+.experience-card p, .history-copy p, .gallery p, .places-list article p, .contact-info > p { font-size: 14px; }
+.experience-card .text-link, .text-link { font-size: 13px; }
+.cta p { font-size: 14px; color: #f2f4ed; }
+.footer-top p { font-size: 13px; }
+.footer-bottom, .privacy-link { font-size: 11px; color: #626b5d; }
+.footer-bottom > span:nth-child(2) { font-size: 10px; }
+.page-heading > p { font-size: 16px; max-width: 620px; }
+.gallery-photo, .rate-grid article, .calendar-card { border-radius: 6px; }
+.amenities > div span { font-size: 14px; }
+.story p { font-size: 16px; line-height: 1.8; }
+.rate-grid p, .rate-grid article > span, .rates-note { font-size: 13px; }
+.calendar-section > p, .enquiry > p { font-size: 14px; }
+.calendar-weekdays > span { font-size: 11px; }
+.day { min-height: 42px; font-size: 13px; }
+.calendar-legend > span { font-size: 11px; }
+.calendar-disclaimer { font-size: 12px !important; }
+.field { font-size: 13px; color: #465240; }
+.field input, .field select, .field textarea, #summary textarea { min-height: 48px; border-color: #b8c0b1; font-size: 15px; }
+.field textarea::placeholder { color: #6e7667; font-size: 13px; }
+.consent { font-size: 12px; color: #535e50; }
+.consent input { width: 17px; height: 17px; }
+.form-note { font-size: 12px; color: #596451; }
+.map-overlay small { font-size: 11px; color: #465240; }
+.map-caption { font-size: 12px; }
+.places-list article a { font-size: 12px; }
+.useful a { font-size: 13px; }
+.contact-item span { font-size: 12px; }
+.contact-item p, .contact-item a { font-size: 14px; }
+.faq summary { font-size: 14px; }
+.faq details p { font-size: 14px; }
+.site-preview-banner { font-size: 12px; color: #334155; background: #e2e8f0; }
+.owner-link { font-size: 11px; color: #596451; }
+
+@media (max-width: 760px) {
+  .desktop-nav a { font-size: 13px; }
+  .hero-eyebrow { font-size: 10px; }
+  .hero-content p { font-size: 14px; }
+  .hero-secondary { font-size: 12px; }
+  .hero-location, .hero-illustration { font-size: 9px; }
+  .facts > div { font-size: 12px; }
+  .intro p, .experience-card p, .history-copy p, .page-heading > p { font-size: 15px; }
+  .experience-card .text-link { font-size: 13px; }
+  .cta p { font-size: 13px; }
+  .footer-bottom > span:nth-child(2) { font-size: 10px; }
+  .rates-note { font-size: 12px; }
+  .calendar-legend > span { font-size: 10px; }
+  .field { font-size: 13px; }
+  .field input, .field select, .field textarea { font-size: 16px; }
+  .form-row { gap: 12px; }
+  .map-caption { font-size: 12px; }
+  .faq summary, .faq details p { font-size: 14px; }
+  .site-preview-banner { font-size: 11px; }
+}

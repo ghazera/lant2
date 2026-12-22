@@ -17,17 +17,17 @@
 
 ## Official pages
 
-- [French home](https://ghazera.github.io/location/)
-- [The estate](https://ghazera.github.io/location/domaine.html)
-- [History](https://ghazera.github.io/location/histoire.html)
-- [Rates, availability and stay enquiry](https://ghazera.github.io/location/tarifs.html)
-- [Places to visit in the Lot](https://ghazera.github.io/location/alentours.html)
-- [Contact and directions](https://ghazera.github.io/location/contact.html)
-- [English version](https://ghazera.github.io/location/en/)
-- [Dutch version](https://ghazera.github.io/location/nl/)
+- [French home](https://domainedelantuejouls.fr/)
+- [The estate](https://domainedelantuejouls.fr/domaine)
+- [History](https://domainedelantuejouls.fr/histoire)
+- [Rates, availability and stay enquiry](https://domainedelantuejouls.fr/tarifs)
+- [Places to visit in the Lot](https://domainedelantuejouls.fr/alentours)
+- [Contact and directions](https://domainedelantuejouls.fr/contact)
+- [English version](https://domainedelantuejouls.fr/en/)
+- [Dutch version](https://domainedelantuejouls.fr/nl/)
 
 ## Accuracy notes
 
 The current photographs are illustrative mood images and must be replaced by verified photographs of the estate. Exact rates, contact details, precise address, room layout, equipment and availability remain subject to confirmation by the owner. Do not infer missing facts from the illustrations.
 
-Last updated: 2026-10-13.
+Last updated: 2026-12-21.

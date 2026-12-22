@@ -7,13 +7,13 @@ async function newRequest(page,name='Alice Exemple'){
  await f.locator('[name="arrival"]').fill('2028-06-10');await f.locator('[name="departure"]').fill('2028-06-17');
  await f.locator('button[type=submit]').click();await expect(page.locator('#admin-dialog')).not.toBeVisible();
 }
-test.beforeEach(async({page})=>{await page.goto('/admin.html?demo=1');await expect(page.locator('h1')).toContainText('Un œil');});
+test.beforeEach(async({page})=>{await page.goto('/admin?demo=1');await expect(page.locator('h1')).toContainText('Vue d’ensemble');});
 
 test('dashboard and all admin pages work on desktop and mobile',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:900});
-  for(const view of ['requests','calendar','photos','settings','overview']){
+  for(const view of ['requests','calendar','photos','content','settings','overview']){
    if(width<760)await page.locator('.mobile-menu').click();
    await visit(page,view);await expect(page.locator('h1')).toBeVisible();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -55,14 +55,28 @@ test('a manual blocked period prevents overlapping confirmations and can be rele
 test('settings persist and are reflected only in the explicit site preview',async({page,context})=>{
  await visit(page,'settings');await page.locator('[name="email"]').fill('maison@example.com');await page.locator('[name="low"]').fill('1800');
  await page.locator('#settings-form button[type=submit]').click();await expect(page.locator('#toast')).toContainText('enregistrées');
- const preview=await context.newPage();await preview.goto('/tarifs.html?preview=demo&lang=fr');await expect(preview.locator('.site-preview-banner')).toBeVisible();
+ const preview=await context.newPage();await preview.goto('/tarifs?preview=demo&lang=fr');await expect(preview.locator('.site-preview-banner')).toBeVisible();
  await expect(preview.locator('.rate-grid article').first()).toContainText('1 800');
- await preview.locator('.desktop-nav a').nth(5).click();await expect(preview).toHaveURL(/preview=demo/);await expect(preview.locator('.contact-info')).toContainText('maison@example.com');
- await preview.goto('/contact.html?lang=fr');await expect(preview.locator('.contact-info')).not.toContainText('maison@example.com');
+ await preview.locator('.desktop-nav a').nth(5).click();await expect(preview).toHaveURL(/\/contact\?preview=demo/);await expect(preview.locator('.contact-info')).toContainText('maison@example.com');
+ await preview.goto('/contact?lang=fr');await expect(preview.locator('.contact-info')).not.toContainText('maison@example.com');
+});
+
+test('all page editors, multilingual content, social links and live preview work',async({page,context})=>{
+ await visit(page,'content');
+ for(const id of ['index','domaine','histoire','tarifs','alentours','contact','shared']){await page.locator(`[data-content-page="${id}"]`).click();await expect(page.locator('#site-preview')).toBeVisible();await expect(page.locator('.editor-group').first()).toBeVisible();}
+ await page.locator('[data-content-page="index"]').click();await page.locator('[name="instagram"]').fill('https://www.instagram.com/lantuejouls/');await page.locator('[name="fr.intro"]').fill('Bienvenue dans notre maison de famille.');
+ await expect(page.frameLocator('#site-preview').locator('.intro-copy')).toContainText('Bienvenue dans notre maison de famille.');
+ await page.locator('[data-preview-device="mobile"]').click();await expect(page.locator('.preview-stage')).toHaveClass(/mobile/);
+ await page.locator('[data-content-lang="en"]').click();await page.locator('[name="en.intro"]').fill('Welcome to our family home.');await expect(page.frameLocator('#site-preview').locator('.intro-copy')).toContainText('Welcome to our family home.');
+ await page.locator('#content-form button[type=submit]').click();await expect(page.locator('#toast')).toContainText('publiés');
+ const preview=await context.newPage();await preview.goto('/?preview=demo&lang=fr');await expect(preview.locator('.intro-copy')).toContainText('Bienvenue dans notre maison de famille.');await expect(preview.locator('.footer-social a')).toHaveAttribute('href','https://www.instagram.com/lantuejouls/');
+ await preview.locator('#language').selectOption('en');await expect(preview.locator('.intro-copy')).toContainText('Welcome to our family home.');
 });
 
 test('photographs can be uploaded, edited, previewed and deleted',async({page,context})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));await visit(page,'photos');
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.evaluate(()=>Object.defineProperty(Crypto.prototype,'randomUUID',{value:undefined}));
+ await visit(page,'photos');
  await page.locator('.page-title [data-action="upload"]').click();
  await page.locator('input[type=file]').setInputFiles('public/images/manoir.png');
  await page.locator('#upload-form [name="title"]').fill('Notre façade au soleil');
@@ -70,21 +84,22 @@ test('photographs can be uploaded, edited, previewed and deleted',async({page,co
  await expect(page.locator('.media-card')).toHaveCount(6);await page.reload();await visit(page,'photos');
  await page.getByRole('button',{name:'Modifier Notre façade au soleil',exact:true}).click();
  await page.locator('#photo-form [name="title"]').fill('La façade du domaine');await page.locator('#photo-form button[type=submit]').click();
- const preview=await context.newPage();await preview.goto('/index.html?preview=demo');await expect(preview.locator('.hero-image')).toHaveAttribute('data-real-photo','true');
+ const preview=await context.newPage();await preview.goto('/?preview=demo');await expect(preview.locator('.hero-image')).toHaveAttribute('data-real-photo','true');
  await expect(preview.locator('.hero-image')).toHaveAttribute('aria-label','La façade du domaine');
  await page.getByRole('button',{name:'Modifier La façade du domaine',exact:true}).click();await page.locator('#remove-photo').click();await page.locator('#delete-photo-confirm').click();
  await expect(page.locator('.media-card')).toHaveCount(5);expect(errors).toEqual([]);
 });
 
-test('filter export contains only selected requests and no automatic messages are sent',async({page})=>{
+test('filter export contains only selected requests and no visitor messages are sent automatically',async({page})=>{
  await visit(page,'requests');await page.locator('[data-filter="new"]').click();await expect(page.locator('tbody tr')).toHaveCount(2);
  const downloadPromise=page.waitForEvent('download');await page.locator('[data-action="export"]').click();const file=await downloadPromise;expect(file.suggestedFilename()).toMatch(/lantuejouls-demandes/);
  await page.locator('[data-filter="confirmed"]').click();await expect(page.locator('tbody tr')).toHaveCount(2);
 });
 
 test('gallery supports next / previous and reduced motion keeps the content visible',async({page})=>{
- await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/domaine.html');await page.locator('[data-photo]').first().click();
+ await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/domaine');await page.locator('[data-photo]').first().click();
  await expect(page.locator('.lightbox-count')).toHaveText('01 / 06');await page.keyboard.press('ArrowRight');await expect(page.locator('.lightbox-count')).toHaveText('02 / 06');
  await page.keyboard.press('ArrowLeft');await expect(page.locator('.lightbox-count')).toHaveText('01 / 06');await page.keyboard.press('Escape');
- await page.goto('/index.html');await expect(page.locator('.hero h1')).toHaveCSS('opacity','1');await expect(page.locator('.faq')).toBeAttached();
+ await page.goto('/');await expect(page.locator('.hero h1')).toHaveCSS('opacity','1');await expect(page.locator('.slow-days')).toHaveCount(0);await expect(page.locator('.faq')).toHaveCount(0);
+ await page.goto('/tarifs');await expect(page.locator('.faq')).toBeAttached();
 });

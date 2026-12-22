@@ -12,15 +12,17 @@ import { backendConfigured, loadPublicContent, sendEnquiry } from './public-back
 import { enhanceExperience } from './experience.js';
 import { enhanceStayJourney, readStayDetails } from './stay-journey.js';
 import { applyRuntimeSeo } from './seo-runtime.js';
+import { createId } from './uuid.js';
 
 const pages = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 const base = import.meta.env.BASE_URL;
 const demoPreview = new URLSearchParams(location.search).get('preview') === 'demo';
+const adminPreview = new URLSearchParams(location.search).get('editor') === '1';
 let publicPhotos = [];
 let contentError = false;
 let enquirySent = false;
 let ambientLoaded = false, ambientObserver;
-const requestId = crypto.randomUUID();
+const requestId = createId();
 const pathParts = location.pathname.split('/').filter(Boolean);
 const filename = pathParts.at(-1)?.replace('.html', '');
 const currentPage = pages.includes(filename) ? filename : 'index';
@@ -35,7 +37,7 @@ if (formState.arrival) calendarMonth = new Date(`${formState.arrival.slice(0, 7)
 const escape = value => String(value ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const lines = value => escape(value).replaceAll('\n', '<br>');
 const url = (page, hash = '') => {
- const root=lang==='fr'?base:`${base}${lang}/`, path=page==='index'?'':`${page}.html`, query=demoPreview?'?preview=demo':'';
+ const root=lang==='fr'?base:`${base}${lang}/`, path=page==='index'?'':page, query=demoPreview?`?preview=demo${adminPreview?'&editor=1':''}`:adminPreview?'?preview=admin&editor=1':'';
  return `${root}${path}${query}${hash}`;
 };
 const iconPaths = {
@@ -77,16 +79,19 @@ function header() {
  return `<a class="skip-link" href="#main">${lang === 'fr' ? 'Aller au contenu' : lang === 'nl' ? 'Naar inhoud' : 'Skip to content'}</a><header class="site-header"><div class="header-inner">${brand()}<nav class="desktop-nav" aria-label="Navigation">${pages.map((p,i) => `<a href="${url(p)}" ${p===currentPage?'aria-current="page"':''}>${t.nav[i]}</a>`).join('')}</nav><div class="header-actions"><label class="language"><span class="sr-only">${lang==='fr'?'Langue':lang==='nl'?'Taal':'Language'}</span><select id="language">${['fr','en','nl'].map(l=>`<option value="${l}" ${l===lang?'selected':''}>${l.toUpperCase()}</option>`).join('')}</select></label><a class="header-book" href="${url('tarifs')}">${t.book}${icon('arrow')}</a><button class="menu-toggle" aria-label="${t.menu}" aria-expanded="false" aria-controls="mobile-nav">${icon('menu')}</button></div></div><nav id="mobile-nav" class="mobile-nav" hidden>${pages.map((p,i)=>`<a href="${url(p)}" ${p===currentPage?'aria-current="page"':''}>${t.nav[i]}</a>`).join('')}</nav></header>`;
 }
 function cta() { return `<section class="cta"><div class="cta-decoration" aria-hidden="true">${icon('leaf')}</div>${label(t.ctaLabel)}<h2>${lines(t.cta)}</h2><p>${t.ctaText}</p>${button(t.book,'tarifs','light')}</section>`; }
-function footer() { return `<footer><div class="footer-top">${brand()}<p>${t.footerText}<br><span>${t.footerLocation}</span></p><a href="${url('contact')}">${t.nav[5]}${icon('arrow')}</a></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} ${t.copyright}</span><span>${t.illustration}</span><button class="privacy-link">${t.footerLegal}</button></div></footer><dialog id="privacy-dialog"><button class="dialog-close" aria-label="${t.close}">${icon('close')}</button><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></dialog><dialog id="photo-dialog"><button class="dialog-close" aria-label="${t.close}">${icon('close')}</button><div id="lightbox-photo"></div><p>${t.illustration}</p></dialog>`; }
+function footer() {
+ const socials=[['Instagram',site.instagram],['Facebook',site.facebook]].filter(([,href])=>href);
+ return `<footer><div class="footer-top">${brand()}<p>${t.footerText}<br><span>${t.footerLocation}</span></p>${socials.length?`<div class="footer-social" aria-label="Réseaux sociaux">${socials.map(([name,href])=>`<a href="${escape(href)}" target="_blank" rel="noopener noreferrer">${name}${icon('external')}<span class="sr-only">${t.external}</span></a>`).join('')}</div>`:''}<a class="footer-contact" href="${url('contact')}">${t.nav[5]}${icon('arrow')}</a></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} ${t.copyright}</span><span>${t.illustrationShort}</span><button class="privacy-link">${t.footerLegal}</button></div></footer><dialog id="privacy-dialog"><button class="dialog-close" aria-label="${t.close}">${icon('close')}</button><h2>${t.privacyTitle}</h2><p>${t.privacyText}</p></dialog><dialog id="photo-dialog"><button class="dialog-close" aria-label="${t.close}">${icon('close')}</button><div id="lightbox-photo"></div><p>${t.illustration}</p></dialog>`;
+}
 function home() {
- return `<section class="hero"><div class="hero-image"></div><div class="hero-shade"></div><div class="hero-content"><span class="hero-eyebrow">${icon('leaf')}${t.eyebrow}</span><h1>${lines(t.hero)}</h1><p>${lines(t.heroText)}</p>${button(t.discover,'domaine','light')}<a class="hero-secondary" href="${url('tarifs')}">${t.book}${icon('arrow')}</a></div><span class="hero-location">${icon('pin')}${t.location}</span><span class="hero-illustration">${t.illustrationShort}</span><a href="#bienvenue" class="scroll-cue" aria-label="${t.discover}">↓</a></section><div class="facts">${t.facts.map((x,i)=>`<div>${icon(['people','house','pool','leaf'][i])}<span>${x}</span></div>`).join('')}</div><section class="intro section-wrap" id="bienvenue"><div class="intro-copy">${label(t.introLabel)}<h2>${lines(t.introTitle)}</h2><p>${t.intro}</p><p>${t.intro2}</p>${internalLink(t.introLink,'domaine')}</div><div class="intro-visual">${image('manor')}<span class="photo-note">${t.illustrationShort}</span><div class="visual-stamp">${icon('leaf')}<span>${lang === 'fr' ? 'La vie<br><em>au vert.</em>' : lang === 'en' ? 'Life<br><em>in nature.</em>' : 'Het leven<br><em>in het groen.</em>'}</span></div></div></section><section class="experiences section-wrap"><div class="section-heading">${label(t.little)}<h2>${t.littleTitle}</h2><span class="section-ornament" aria-hidden="true">${icon('leaf')}</span></div><div class="experience-grid">${t.cards.map((x,i)=>`<article class="experience-card"><a class="card-photo" href="${url(['domaine','domaine','alentours'][i])}" aria-label="${x}">${image(['living','pool','village'][i])}<span class="card-index">0${i+1}</span></a><h3>${x}</h3><p>${t.cardTexts[i]}</p>${internalLink(t.explore,['domaine','domaine','alentours'][i])}</article>`).join('')}</div></section><section class="history-teaser"><div class="history-visual">${image('manor')}<span class="photo-note">${t.illustrationShort}</span></div><div class="history-copy">${label(t.historyLabel)}<h2>${lines(t.historyTitle)}</h2><p>${t.historyText}</p>${internalLink(t.historyLink,'histoire')}</div></section>${cta()}`;
+ return `<section class="hero"><div class="hero-image"></div><div class="hero-shade"></div><div class="hero-content"><span class="hero-eyebrow">${icon('leaf')}${t.eyebrow}</span><h1>${lines(t.hero)}</h1><p>${lines(t.heroText)}</p>${button(t.discover,'domaine','light')}<a class="hero-secondary" href="${url('tarifs')}">${t.book}${icon('arrow')}</a></div><span class="hero-location">${icon('pin')}${t.location}</span><span class="hero-illustration">${t.illustrationShort}</span><a href="#bienvenue" class="scroll-cue" aria-label="${t.discover}">↓</a></section><div class="facts">${t.facts.map((x,i)=>`<div>${icon(['people','house','pool','leaf'][i])}<span>${x}</span></div>`).join('')}</div><section class="intro section-wrap" id="bienvenue"><div class="intro-copy">${label(t.introLabel)}<h2>${lines(t.introTitle)}</h2><p>${escape(t.intro)}</p>${internalLink(t.introLink,'domaine')}</div><div class="intro-visual">${image('manor')}<span class="photo-note">${t.illustrationShort}</span><div class="visual-stamp">${icon('leaf')}<span>${lang === 'fr' ? 'La vie<br><em>au vert.</em>' : lang === 'en' ? 'Life<br><em>in nature.</em>' : 'Het leven<br><em>in het groen.</em>'}</span></div></div></section><section class="experiences section-wrap"><div class="section-heading">${label(t.little)}<h2>${t.littleTitle}</h2><span class="section-ornament" aria-hidden="true">${icon('leaf')}</span></div><div class="experience-grid">${t.cards.map((x,i)=>`<article class="experience-card"><a class="card-photo" href="${url(['domaine','domaine','alentours'][i])}" aria-label="${x}">${image(['living','pool','village'][i])}<span class="card-index">0${i+1}</span></a><h3>${x}</h3><p>${t.cardTexts[i]}</p>${internalLink(t.explore,['domaine','domaine','alentours'][i])}</article>`).join('')}</div></section><section class="history-teaser"><div class="history-visual">${image('manor')}<span class="photo-note">${t.illustrationShort}</span></div><div class="history-copy">${label(t.historyLabel)}<h2>${lines(t.historyTitle)}</h2><p>${t.historyText}</p>${internalLink(t.historyLink,'histoire')}</div></section>${cta()}`;
 }
 function pageHeading(eyebrow,title,text) { return `<section class="page-heading section-wrap">${label(eyebrow)}<h1>${lines(title)}</h1><p>${text}</p></section>`; }
 function domain() {
- return `${pageHeading(t.domainLabel,t.domainTitle,t.domainText)}<section class="gallery section-wrap">${t.gallery.map((name,i)=>`<article><button class="gallery-photo" data-photo="${['manor','pool','bedroom','living','bedroom','living'][i]}" aria-label="${name}">${i<4?image(['manor','pool','bedroom','living'][i]):`<div class="photo-placeholder">${icon(i===4?'drop':'game')}<span>${t.photoSoon}</span></div>`}<span>${icon('external')}</span></button><h2>${name}</h2><p>${t.galleryTexts[i]}</p></article>`).join('')}</section><section class="amenities section-wrap"><h2>${t.amenities}</h2><div>${t.amenityItems.map((x,i)=>`<span>${icon(['people','house','pool','leaf','bed','game'][i])}${x}</span>`).join('')}</div><p class="muted">${t.equipmentNote}</p></section>${cta()}`;
+ return `${pageHeading(t.domainLabel,t.domainTitle,t.domainText)}<section class="gallery section-wrap">${t.gallery.map((name,i)=>`<article><button class="gallery-photo" data-photo="${['manor','pool','bedroom','living','bedroom','living'][i]}" aria-label="${name}">${i<4?image(['manor','pool','bedroom','living'][i]):`<div class="photo-placeholder">${icon(i===4?'drop':'game')}<span>${t.photoSoon}</span></div>`}<span>${icon('external')}</span></button><h2>${name}</h2><p>${t.galleryTexts[i]}</p></article>`).join('')}</section><section class="amenities section-wrap"><h2>${t.amenities}</h2><div>${t.amenityItems.map((x,i)=>`<span>${icon(['people','house','pool','leaf','bed','game'][i])}${x}</span>`).join('')}</div></section>${cta()}`;
 }
 function history() {
- return `${pageHeading(t.historyPageLabel,t.historyPageTitle,t.historyLead)}<div class="history-banner section-wrap">${image('manor')}<span class="photo-note">${t.illustrationShort}</span></div><section class="story section-wrap"><span class="story-decoration">${manorLogo}</span><div>${t.historyParagraphs.map(p=>`<p>${p}</p>`).join('')}<blockquote>${lines(t.historyQuote)}</blockquote></div></section>${cta()}`;
+ return `${pageHeading(t.historyPageLabel,t.historyPageTitle,t.historyLead)}<div class="history-banner section-wrap">${image('manor')}<span class="photo-note">${t.illustrationShort}</span></div><section class="story section-wrap"><span class="story-decoration">${manorLogo}</span><div>${t.historyParagraphs.slice(0,2).map(p=>`<p>${escape(p)}</p>`).join('')}<blockquote>${lines(t.historyQuote)}</blockquote></div></section>${cta()}`;
 }
 const todayISO = () => {const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 function field(name,text,type='text',required=true) { return `<label class="field"><span>${text}</span><input name="${name}" type="${type}" ${required?'required':''} ${type==='date'?`min="${todayISO()}"`:''} ${name==='email'?'autocomplete="email"':name==='name'?'autocomplete="name"':name==='phone'?'autocomplete="tel"':''} ${name==='name'?'maxlength="100"':''} value="${escape(formState[name])}"></label>`; }
@@ -94,7 +99,7 @@ function form(booking=true) {
  return `<section class="enquiry" id="demande"><h2>${booking?t.formTitle:t.contactFormTitle}</h2><p>${t.formText}</p><form id="enquiry-form" data-booking="${booking}">${booking?`<div class="form-row">${field('arrival',t.arrival,'date')}${field('departure',t.departure,'date')}</div><label class="field"><span>${t.people}</span><select name="people" required>${Array.from({length:site.capacity},(_,i)=>`<option value="${i+1}" ${Number(formState.people||2)===i+1?'selected':''}>${i+1}</option>`).join('')}</select></label>`:''}<div class="form-row">${field('name',t.name)}${field('email',t.email,'email')}</div>${field('phone',t.phone,'tel',false)}<label class="field"><span>${t.message}</span><textarea name="message" rows="4" maxlength="3000" placeholder="${t.messagePlaceholder}" ${!booking?'required':''}>${escape(formState.message)}</textarea></label><label class="consent"><input type="checkbox" name="consent" required ${formState.consent?'checked':''}><span>${t.consent}</span></label><p class="form-error" role="alert" id="form-error"></p><button class="button" type="submit">${site.email?t.send:t.copy}${icon(site.email?'mail':'arrow')}</button><p class="form-note">${site.email?t.formNote:t.missingEmail}</p><p id="form-status" role="status"></p><div id="summary" hidden><h3>${t.summary}</h3><textarea readonly rows="9" aria-label="${t.summary}"></textarea></div></form></section>`;
 }
 function rates() {
- return `${pageHeading(t.ratesLabel,t.ratesTitle,t.ratesText)}<section class="rates section-wrap"><div class="rate-grid">${t.seasons.map((s,i)=>`<article>${icon(['leaf','sun','pool'][i])}<h2>${s}</h2><p>${t.seasonTexts[i]}</p><strong>${site.prices[['low','mid','high'][i]]===null?t.onRequest:new Intl.NumberFormat(lang,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(site.prices[['low','mid','high'][i]])}</strong>${site.prices[['low','mid','high'][i]]!==null?`<span>${t.perWeek}</span>`:''}</article>`).join('')}</div><p class="rates-note">${t.ratesNote}</p></section><div class="booking-layout section-wrap"><section class="calendar-section"><span class="eyebrow">${t.location}</span><h2>${t.calendarTitle}</h2><p>${t.calendarText}</p><div class="calendar-card"><div class="calendar-heading"><button id="prev-month" aria-label="${t.previous}">${icon('chevron','rotate')}</button><h3 id="month-title"></h3><button id="next-month" aria-label="${t.next}">${icon('chevron')}</button></div><div class="calendar-weekdays"></div><div id="calendar-days"></div><div class="calendar-legend"><span><i></i>${t.available}</span><span><i class="blocked"></i>${t.blocked}</span><span><i class="picked"></i>${t.selected}</span></div></div>${!site.availabilityPublished?`<p class="calendar-disclaimer">${t.calendarUnpublished}</p>`:''}<div class="personal-note">${icon('mail')}<p>${t.formText}</p></div></section>${form()}</div>`;
+ return `${pageHeading(t.ratesLabel,t.ratesTitle,t.ratesText)}<section class="rates section-wrap"><div class="rate-grid">${t.seasons.map((s,i)=>`<article>${icon(['leaf','sun','pool'][i])}<h2>${s}</h2><p>${t.seasonTexts[i]}</p><strong>${site.prices[['low','mid','high'][i]]===null?t.onRequest:new Intl.NumberFormat(lang,{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(site.prices[['low','mid','high'][i]])}</strong>${site.prices[['low','mid','high'][i]]!==null?`<span>${t.perWeek}</span>`:''}</article>`).join('')}</div><p class="rates-note">${t.ratesNote}</p></section><div class="booking-layout section-wrap"><section class="calendar-section"><span class="eyebrow">${t.location}</span><h2>${t.calendarTitle}</h2><p>${t.calendarText}</p><div class="calendar-card"><div class="calendar-heading"><button id="prev-month" aria-label="${t.previous}">${icon('chevron','rotate')}</button><h3 id="month-title"></h3><button id="next-month" aria-label="${t.next}">${icon('chevron')}</button></div><div class="calendar-weekdays"></div><div id="calendar-days"></div><div class="calendar-legend"><span><i></i>${t.available}</span><span><i class="blocked"></i>${t.blocked}</span><span><i class="picked"></i>${t.selected}</span></div></div>${!site.availabilityPublished?`<p class="calendar-disclaimer">${t.calendarUnpublished}</p>`:''}</section>${form()}</div>`;
 }
 const places = [
  {url:'https://www.tourisme-lot.com/', coords:[44.783,2.143]},
@@ -110,7 +115,14 @@ function contact() {
  return `${pageHeading(t.contactLabel,t.contactTitle,t.contactText)}<div class="contact-layout section-wrap"><section class="contact-info"><h2>${t.contactDetails}</h2>${[['pin',t.address,site.address],['mail',t.emailLabel,site.email],['phone',t.phoneLabel,site.phone]].map(([i,k,v])=>`<div class="contact-item">${icon(i)}<div><span>${k}</span>${v?i==='mail'?`<a href="mailto:${escape(v)}">${escape(v)}</a>`:i==='phone'?`<a href="tel:${escape(v.replaceAll(' ',''))}">${escape(v)}</a>`:`<p>${escape(v)}</p>`:`<p class="muted">${t.toComplete}</p>`}</div></div>`).join('')}<h3>${t.accessTitle}</h3><p>${t.accessText}</p><a class="text-link" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(site.address)}" target="_blank" rel="noopener noreferrer">${t.directions}${icon('external')}<span class="sr-only">${t.external}</span></a></section>${form(false)}</div><section class="contact-map section-wrap">${mapPanel()}</section>`;
 }
 function render() {
- t=translations[lang]; document.documentElement.lang=lang;
+ t={...translations[lang]};
+ const custom=site.content?.[lang]||{};
+ const plainText=value=>value.replace(/[<>"']/g,char=>({'<':'','>':'','"':'”',"'":'’'}[char])).trim();
+ for(const [key,value] of Object.entries(custom)){
+  if(typeof t[key]==='string'&&typeof value==='string')t[key]=plainText(value);
+  else if(Array.isArray(t[key])&&Array.isArray(value))t[key]=t[key].map((fallback,index)=>typeof value[index]==='string'?plainText(value[index]):fallback);
+ }
+ document.documentElement.lang=lang;
  document.documentElement.style.setProperty('--manor-url', `url("${base}images/manoir.webp")`);
  applyRuntimeSeo(currentPage,lang);
  const app=document.querySelector('#app');app.removeAttribute('data-static-content');document.querySelector('#static-content-style')?.remove();
@@ -118,8 +130,8 @@ function render() {
  prepareAmbientImages();
  bindEvents();
  if(currentPage==='tarifs') { updateDates(); renderCalendar(); }
- enhanceExperience({lang,page:currentPage,base,photos:publicPhotos,preview:demoPreview});
- enhanceStayJourney({lang,page:currentPage,base,preview:demoPreview,capacity:site.capacity,formState});
+ enhanceExperience({lang,page:currentPage,base,photos:publicPhotos,preview:demoPreview,editor:adminPreview});
+ enhanceStayJourney({lang,page:currentPage,base,preview:demoPreview,editor:adminPreview,capacity:site.capacity,formState});
  const f=document.querySelector('#enquiry-form');
  if(f){
   const trap=document.createElement('label');trap.className='honey-field';trap.setAttribute('aria-hidden','true');trap.innerHTML='<span>Website</span><input name="website" tabindex="-1" autocomplete="off">';f.prepend(trap);
@@ -141,7 +153,7 @@ function renderCalendar() {
  const arrival=document.querySelector('[name="arrival"]').value, departure=document.querySelector('[name="departure"]').value;
  document.querySelector('#calendar-days').innerHTML='<span></span>'.repeat(offset)+Array.from({length:count},(_,i)=>{
   const date=`${year}-${String(month+1).padStart(2,'0')}-${String(i+1).padStart(2,'0')}`;
-  const blocked=site.blockedDates.includes(date), past=date<todayISO(), picked=date===arrival||date===departure, range=arrival&&departure&&date>arrival&&date<departure;
+  const blocked=site.availabilityPublished&&site.blockedDates.includes(date), past=date<todayISO(), picked=date===arrival||date===departure, range=arrival&&departure&&date>arrival&&date<departure;
   return `<button type="button" data-date="${date}" class="day ${blocked?'unavailable':''} ${picked?'picked':''} ${range?'in-range':''}" ${blocked||past?'disabled':''} aria-label="${new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(year,month,i+1))}${blocked?' — '+t.blocked:''}" aria-pressed="${!!picked}">${i+1}</button>`;
  }).join('');
  document.querySelector('#prev-month').disabled=calendarMonth<=new Date(new Date().getFullYear(),new Date().getMonth(),1);
@@ -197,13 +209,21 @@ async function submitEnquiry(event) {
  if(site.email) {location.href=`mailto:${encodeURIComponent(site.email)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(body)}`;document.querySelector('#form-status').textContent=t.formNote;}
  else {try{await navigator.clipboard.writeText(body);document.querySelector('#form-status').textContent=t.copied;}catch{document.querySelector('#form-status').textContent=t.copyError;summary.querySelector('textarea').select();}}
 }
+if(adminPreview)window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.data?.type!=='lantuejouls:preview')return;
+ const settings=event.data.settings;
+ if(!settings||typeof settings!=='object')return;
+ for(const key of ['email','phone','address','capacity','prices','availabilityPublished','coordinates','instagram','facebook','content']){if(settings[key]!==undefined)site[key]=settings[key];}
+ const currentForm=document.querySelector('form');if(currentForm)formState=Object.fromEntries(new FormData(currentForm));
+ render();
+});
 render();
 async function hydrateContent(){
  if(!backendConfigured&&!demoPreview)return;
  try{
   const content=demoPreview?await (await import('./admin/data.js')).loadDemo():await loadPublicContent();
   const settings=content.settings||{};
-  for(const key of ['email','phone','address','capacity','prices','availabilityPublished','coordinates']){if(settings[key]!==undefined)site[key]=settings[key];}
+  for(const key of ['email','phone','address','capacity','prices','availabilityPublished','coordinates','instagram','facebook','content']){if(settings[key]!==undefined)site[key]=settings[key];}
   publicPhotos=content.photos||[];
   site.blockedDates=[...site.blockedDates];
   for(const b of content.blocks||[]){for(let d=new Date(`${b.start_date}T12:00:00`),i=0;d<new Date(`${b.end_date}T12:00:00`)&&i<366;d.setDate(d.getDate()+1),i++){site.blockedDates.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);}}

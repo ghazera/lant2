@@ -1,6 +1,6 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {btree_gist} from '@electric-sql/pglite/contrib/btree_gist';
 
@@ -21,7 +21,8 @@ before(async()=>{
  alter table storage.objects enable row level security;
  grant select,insert,update,delete on storage.objects to authenticated;
  `);
- await db.exec(await readFile(new URL('../supabase/migrations/20261013000000_domain.sql',import.meta.url),'utf8'));
+ const migrations=new URL('../supabase/migrations/',import.meta.url);
+ for(const file of (await readdir(migrations)).filter(name=>name.endsWith('.sql')).sort())await db.exec(await readFile(new URL(file,migrations),'utf8'));
  await db.query('insert into auth.users values ($1),($2)',[admin,outsider]);
  await db.query('insert into public.admin_users values ($1)',[admin]);
 });
@@ -87,7 +88,8 @@ test('invalid dates, excessive submissions and honeypot submissions are rejected
 test('only published photographs are readable and only admins can update site settings',async()=>{
  const id=crypto.randomUUID();await as('authenticated',admin,async()=>{
   await db.query("insert into public.photos(id,title,category,url,storage_path,published) values($1,'Photo privée','manor','https://example.com/manor.jpg','manor.jpg',false)",[id]);
-  await db.query("update public.site_settings set data=jsonb_set(data,'{email}','\"owner@example.com\"') where id=1");
+  await db.query("update public.site_settings set data=data||$1::jsonb where id=1",[JSON.stringify({email:'owner@example.com',instagram:'https://www.instagram.com/lantuejouls/',content:{fr:{intro:'Notre maison de famille.'}}})]);
+  await assert.rejects(db.query("update public.site_settings set data=data||'{\"instagram\":\"https://example.com/intrus\"}' where id=1"));
  });
  await as('anon',null,async()=>{
   assert.equal((await db.query('select * from public.photos where id=$1',[id])).rows.length,0);

@@ -13,6 +13,8 @@
     "db:stop": "supabase stop",
     "db:status": "supabase status",
     "db:migrate": "supabase migration up",
+    "db:push": "supabase db push",
+    "functions:deploy": "supabase functions deploy submit-enquiry",
     "setup:local": "node scripts/setup-local.mjs",
     "admin:create": "node scripts/create-admin.mjs"
   },

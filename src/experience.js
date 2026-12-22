@@ -8,18 +8,15 @@ const words={
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let controller,observer;
 
-export function enhanceExperience({lang,page,base,photos=[],preview=false}){
+export function enhanceExperience({lang,page,base,photos=[],preview=false,editor=false}){
  controller?.abort();observer?.disconnect();controller=new AbortController();const signal=controller.signal,w=words[lang],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const footer=document.querySelector('.footer-bottom');
- const admin=document.createElement('a');admin.href=`${base}admin.html`;admin.className='owner-link';admin.textContent=w.admin;footer.append(admin);
- if(preview){const banner=document.createElement('div');banner.className='site-preview-banner';banner.textContent=w.preview;document.querySelector('header').before(banner);}
+ const admin=document.createElement('a');admin.href=`${base}admin`;admin.className='owner-link';admin.textContent=w.admin;footer.append(admin);
+ if(preview||editor){const banner=document.createElement('div');banner.className='site-preview-banner';banner.textContent=editor?({fr:'Aperçu du contenu · les modifications restent privées jusqu’à leur publication.',en:'Content preview · changes remain private until published.',nl:'Inhoudsvoorbeeld · wijzigingen blijven privé tot publicatie.'}[lang]):w.preview;document.querySelector('header').before(banner);}
  if(page==='index'){
-  const moments=document.createElement('section');moments.className='slow-days section-wrap';
-  moments.innerHTML=`<div class="slow-heading"><span class="eyebrow">${w.label}</span><h2>${w.title}</h2><p>${w.text}</p></div><div class="moment-grid">${w.moments.map(([time,title,text],i)=>`<article class="moment"><div class="moment-photo photo photo-${['living','pool','manor'][i]}"><span>${time}</span></div><div class="moment-body"><i>0${i+1}</i><h3>${title}</h3><p>${text}</p></div></article>`).join('')}</div>`;
-  document.querySelector('.history-teaser').before(moments);
-  const link=document.createElement('a');link.className='hero-gallery-link';link.href=`${lang==='fr'?base:`${base}${lang}/`}domaine.html${preview?'?preview=demo':''}`;link.innerHTML=`<span>▦</span>${w.gallery}<span>↗</span>`;document.querySelector('.hero').append(link);
+  const link=document.createElement('a');link.className='hero-gallery-link';link.href=`${lang==='fr'?base:`${base}${lang}/`}domaine${preview?'?preview=demo':editor?'?preview=admin&editor=1':''}`;link.innerHTML=`<span>▦</span>${w.gallery}<span>↗</span>`;document.querySelector('.hero').append(link);
  }
- if(page==='tarifs'||page==='index'){
+ if(page==='tarifs'){
   const faq=document.createElement('section');faq.className='faq section-wrap';faq.innerHTML=`<div><span class="eyebrow">${w.faqLabel}</span><h2>${w.faq}</h2></div><div class="faq-list">${w.questions.map(([q,a])=>`<details><summary>${q}<span aria-hidden="true">+</span></summary><p>${a}</p></details>`).join('')}</div>`;
   if(page==='index')document.querySelector('.cta').before(faq);else document.querySelector('main').append(faq);
  }

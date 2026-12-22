@@ -12,4 +12,7 @@ export const site = {
   availabilityPublished: false,
   // Coordonnées précises à ajouter après vérification. null : carte du village.
   coordinates: null,
+  instagram: '',
+  facebook: '',
+  content: { fr: {}, en: {}, nl: {} },
 };

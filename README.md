@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Sur **votre ordinateur**, ouvrez http://localhost:5173/ pour le site et http://localhost:5173/admin.html pour le panel.
+Sur **votre ordinateur**, ouvrez http://localhost:5173/ pour le site et http://localhost:5173/admin pour le panel.
 
 Sans configuration Supabase, l’administration fonctionne en **démonstration** : demandes fictives, réservations, calendrier, modifications des tarifs, import de photos, export CSV. Les changements sont enregistrés dans IndexedDB, uniquement sur cet appareil. « Voir le site » ouvre leur aperçu explicite ; les données fictives ne modifient pas la vitrine publique.
 
@@ -32,13 +32,14 @@ Le premier démarrage applique la migration SQL. Le script de création de compt
 
 ## Ce que fait le panel
 
-- Vue d’ensemble : demandes à traiter, séjours à venir, total des devis confirmés et nuits bloquées.
+- Vue d’ensemble : indicateurs, graphique d’occupation sur six mois, répartition des demandes et prochaines arrivées.
 - Demandes : recherche, filtres, ajout manuel, devis, notes privées, statuts, réponse préparée par e-mail et export CSV.
 - Calendrier : périodes manuelles, nuits confirmées, libération des dates. Une exclusion PostgreSQL empêche deux séjours de se chevaucher, y compris lors de confirmations simultanées.
 - Photothèque : ajout JPG/PNG/WebP, prévisualisation, titres, catégories, ordre, visibilité et suppression. La première photographie publiée de chaque catégorie habille le site.
+- Contenu du site : édition de chaque page en français, anglais et néerlandais, aperçu ordinateur/mobile pendant la saisie, publication explicite, liens Instagram et Facebook.
 - Réglages : coordonnées, capacité, tarifs saisonniers et publication du calendrier.
 
-Une demande publique reste **À traiter** jusqu’à l’intervention du propriétaire. La confirmation est manuelle et n’envoie pas d’e-mail automatiquement. Aucun paiement n’est encaissé par le site.
+Une demande publique reste **À traiter** jusqu’à l’intervention du propriétaire. La confirmation est manuelle et n’envoie pas d’e-mail automatiquement au voyageur. En production, la fonction `submit-enquiry` envoie un récapitulatif au propriétaire via Resend ; la demande reste dans le panel si la notification échoue. Aucun paiement n’est encaissé par le site.
 
 ## Hébergement
 
@@ -46,9 +47,11 @@ Une demande publique reste **À traiter** jusqu’à l’intervention du propri�
 npm run build
 ```
 
-Le dossier `dist/` contient les sept pages statiques. Le workflow GitHub Pages compile avec le préfixe `/location/`.
+Le dossier `dist/` contient les 18 pages publiques et l’administration. Les liens publics utilisent des URL sans `.html` ; la configuration Nginx fournie sert ces adresses et redirige les anciennes URL. Le workflow GitHub Pages compile avec le préfixe `/location/`.
 
-Supabase fournit les données, Auth et Storage ; l’interface reste hébergeable sur GitHub Pages. Configurer uniquement les clés publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` dans `.env.local` ou dans les variables GitHub Actions avant compilation. Ne jamais utiliser une clé secrète ou `service_role` dans le navigateur.
+**Le guide complet de mise en production sur VPS, avec Supabase, Resend, Nginx, HTTPS et la création du compte propriétaire, est dans [docs/PRODUCTION.md](docs/PRODUCTION.md).**
+
+Supabase fournit les données, Auth et Storage. Configurer uniquement les clés publiques `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`, ainsi que `VITE_SITE_ORIGIN`, dans `.env.production.local` ou dans les variables GitHub Actions avant compilation. Ne jamais utiliser une clé secrète ou `service_role` dans le navigateur.
 
 ## Référencement
 

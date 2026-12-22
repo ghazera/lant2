@@ -3,9 +3,9 @@ import { stat } from 'node:fs/promises';
 
 const pages = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 const paths = {
-  fr: page => page === 'index' ? '/' : `/${page}.html`,
-  en: page => page === 'index' ? '/en/' : `/en/${page}.html`,
-  nl: page => page === 'index' ? '/nl/' : `/nl/${page}.html`,
+  fr: page => page === 'index' ? '/' : `/${page}`,
+  en: page => page === 'index' ? '/en/' : `/en/${page}`,
+  nl: page => page === 'index' ? '/nl/' : `/nl/${page}`,
 };
 
 test('every localized page ships indexable content and complete discovery metadata', async ({ request }) => {
@@ -18,7 +18,7 @@ test('every localized page ships indexable content and complete discovery metada
     const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1];
     expect(title?.length).toBeGreaterThan(25);
     expect(title?.length).toBeLessThan(66);
-    expect(canonical).toContain('https://ghazera.github.io/location/');
+    expect(canonical).toContain('https://domainedelantuejouls.fr/');
     expect(html).toContain(`lang="${lang}"`);
     expect(html).toMatch(/<meta name="description" content=".{90,}/s);
     expect(html).toContain('max-image-preview:large');
@@ -43,13 +43,13 @@ test('every localized page ships indexable content and complete discovery metada
 test('localized URLs remain localized through navigation and update runtime metadata', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://ghazera.github.io/location/en/');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://domainedelantuejouls.fr/en/');
   await page.locator('.desktop-nav a').nth(1).click();
-  await expect(page).toHaveURL(/\/en\/domaine\.html$/);
+  await expect(page).toHaveURL(/\/en\/domaine$/);
   await expect(page).toHaveTitle(/Manor with pool in the Lot/);
   await page.locator('#language').selectOption('nl');
-  await expect(page).toHaveURL(/\/nl\/domaine\.html$/);
-  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://ghazera.github.io/location/nl/domaine.html');
+  await expect(page).toHaveURL(/\/nl\/domaine$/);
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://domainedelantuejouls.fr/nl/domaine');
   expect(await page.locator('#structured-data').evaluate(node => node.textContent)).toContain('nl-NL');
 });
 
@@ -57,12 +57,12 @@ test('crawler files, noindex administration and optimized images are present', a
   const robots = await (await request.get('/robots.txt')).text();
   const sitemap = await (await request.get('/sitemap.xml')).text();
   const llms = await (await request.get('/llms.txt')).text();
-  expect(robots).toContain('Sitemap: https://ghazera.github.io/location/sitemap.xml');
-  expect(robots).toContain('Disallow: /location/admin.html');
+  expect(robots).toContain('Sitemap: https://domainedelantuejouls.fr/sitemap.xml');
+  expect(robots).toContain('Disallow: /admin.html');
   expect((sitemap.match(/<url>/g) || []).length).toBe(18);
   expect(llms).toContain('Booking process');
   expect(llms).toContain('Accuracy notes');
-  const admin = await (await request.get('/admin.html')).text();
+  const admin = await (await request.get('/admin')).text();
   expect(admin).toContain('noindex,nofollow');
   const png = await stat('public/images/manoir.png'), webp = await stat('public/images/manoir.webp');
   expect(webp.size).toBeLessThan(png.size / 4);

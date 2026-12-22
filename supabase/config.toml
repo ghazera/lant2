@@ -48,3 +48,6 @@ enabled = false
 
 [realtime]
 enabled = false
+
+[functions.submit-enquiry]
+verify_jwt = false

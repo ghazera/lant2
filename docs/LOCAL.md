@@ -5,7 +5,7 @@
 Installez Node.js 24, puis ouvrez un terminal sur votre ordinateur :
 
 ```sh
-git clone https://github.com/ghazera/location.git
+git clone https://github.com/ghazera/lant2.git
 cd location
 npm ci
 npm run dev
@@ -14,7 +14,7 @@ npm run dev
 Si vous avez déjà le dépôt, utilisez `git pull` à la place de `git clone`.
 
 - Site : http://localhost:5173/
-- Administration : http://localhost:5173/admin.html
+- Administration : http://localhost:5173/admin
 
 Sans configuration de base, le panel démarre en **démonstration**, sans compte. Les noms et séjours sont fictifs. Vous pouvez ajouter et confirmer une demande, changer les tarifs, bloquer des dates, importer une photo et la masquer. Les modifications persistent dans votre navigateur grâce à IndexedDB.
 
@@ -44,9 +44,9 @@ Arrêtez le serveur du site avec **Ctrl+C**, puis relancez :
 npm run dev
 ```
 
-Ouvrez http://localhost:5173/admin.html et connectez-vous avec le compte créé. La page n’affiche plus les données fictives.
+Ouvrez http://localhost:5173/admin et connectez-vous avec le compte créé. La page n’affiche plus les données fictives.
 
-Pour consulter les tables depuis l’interface locale Supabase, ouvrez http://127.0.0.1:54323. Le formulaire public est sur http://localhost:5173/tarifs.html.
+Pour consulter les tables depuis l’interface locale Supabase, ouvrez http://127.0.0.1:54323. Le formulaire public est sur http://localhost:5173/tarifs.
 
 ## 3. Un test complet en quelques minutes
 
@@ -60,7 +60,7 @@ Pour consulter les tables depuis l’interface locale Supabase, ouvrez http://12
 
 Deux confirmations qui se chevauchent sont refusées par la base, même si elles arrivent simultanément. Le jour de départ reste disponible pour un autre séjour. Les notes, motifs de fermeture et coordonnées des voyageurs sont privés.
 
-Les formulaires enregistrent une **demande**, jamais une réservation confirmée automatiquement. Les e-mails ne sont pas envoyés automatiquement : le bouton **Répondre par e-mail** prépare une réponse dans votre messagerie. Le montant affiché sur le tableau de bord correspond aux devis confirmés, pas à des paiements encaissés.
+Les formulaires enregistrent une **demande**, jamais une réservation confirmée automatiquement. Le bouton **Répondre par e-mail** prépare une réponse dans votre messagerie. En production, la fonction Supabase et Resend envoient aussi un récapitulatif de chaque nouvelle demande au propriétaire ; leur configuration est décrite dans [PRODUCTION.md](PRODUCTION.md). Le montant affiché sur le tableau de bord correspond aux devis confirmés, pas à des paiements encaissés.
 
 ## 4. Arrêter ou mettre à jour
 

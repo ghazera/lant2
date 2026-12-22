@@ -19,25 +19,38 @@ async function backendRoutes(page,{admin=true,submitFails=false}={}){
   if(path==='/rest/v1/admin_users')return respond(admin?[{user_id:id}]:[]);
   if(path==='/rest/v1/site_settings')return respond({data:settings});
   if(path==='/rest/v1/enquiries')return respond([{id:'22222222-2222-4222-8222-222222222222',name:'Voyageur privé',email:'private@example.com',guests:8,arrival:'2030-05-01',departure:'2030-05-08',status:'new',quote:null,message:'Notre séjour',notes:'',created_at:new Date().toISOString()}]);
-  if(path==='/rest/v1/rpc/submit_enquiry'){received.push(req.postDataJSON());return submitFails?respond({message:'Unavailable',code:'P0001'},400):respond(null);}
+  if(path==='/functions/v1/submit-enquiry'){received.push(req.postDataJSON());return submitFails?respond({error:'Unavailable'},400):respond({ok:true,emailSent:true},201);}
   if(['/rest/v1/photos','/rest/v1/availability','/rest/v1/booking_blocks'].includes(path))return respond([]);
   return respond({message:'Unexpected test request'},404);
  });
  return received;
 }
 test('configured admin requires authentication and clears private content at sign-out',async({page})=>{
- await backendRoutes(page);await page.goto('/admin.html');await expect(page.locator('#login-form')).toBeVisible();
- await expect(page.locator('body')).not.toContainText('Voyageur privé');await page.locator('[name="email"]').fill('owner@example.com');await page.locator('[name="password"]').fill('not-a-real-password');await page.locator('#login-form button').click();
- await expect(page.locator('h1')).toContainText('Un œil');await expect(page.locator('body')).toContainText('Voyageur privé');await expect(page.locator('.demo-banner')).toHaveCount(0);
+ await backendRoutes(page);await page.goto('/admin');await expect(page.locator('#login-form')).toBeVisible();
+ await expect(page.locator('body')).not.toContainText('Voyageur privé');await page.locator('[name="email"]').fill('owner@example.com');await page.locator('[name="password"]').fill('not-a-real-password');await page.locator('#login-form button[type=submit]').click();
+ await expect(page.locator('h1')).toContainText('Vue d’ensemble');await expect(page.locator('body')).toContainText('Voyageur privé');await expect(page.locator('.demo-banner')).toHaveCount(0);
  await page.locator('[data-action="logout"]').click();await expect(page.locator('#login-form')).toBeVisible();await expect(page.locator('body')).not.toContainText('Voyageur privé');
 });
 test('a signed-in account without admin membership is refused',async({page})=>{
- await backendRoutes(page,{admin:false});await page.goto('/admin.html');await page.locator('[name="email"]').fill('owner@example.com');await page.locator('[name="password"]').fill('not-a-real-password');await page.locator('#login-form button').click();
+ await backendRoutes(page,{admin:false});await page.goto('/admin');await page.locator('[name="email"]').fill('owner@example.com');await page.locator('[name="password"]').fill('not-a-real-password');await page.locator('#login-form button[type=submit]').click();
  await expect(page.locator('#login-form')).toBeVisible();await expect(page.locator('body')).not.toContainText('Voyageur privé');await expect(page.locator('.login-error')).toContainText('n’a pas accès');
 });
 for(const failed of [false,true])test(`public request ${failed?'reports failures without claiming success':'reaches the backend without confirming a booking'}`,async({page})=>{
- const received=await backendRoutes(page,{submitFails:failed});await page.goto('/tarifs.html?lang=fr');await expect(page.locator('.rate-grid')).toContainText('1 800');
+ const received=await backendRoutes(page,{submitFails:failed});await page.goto('/tarifs?lang=fr');await expect(page.locator('.rate-grid')).toContainText('1 800');
  await page.locator('[name="arrival"]').fill('2030-06-10');await page.locator('[name="departure"]').fill('2030-06-17');await page.locator('[name="name"]').fill('Alice Exemple');await page.locator('[name="email"]').fill('alice@example.com');await page.locator('[name="consent"]').check();await page.locator('#enquiry-form button[type=submit]').click();
  if(failed){await expect(page.locator('#form-error')).toContainText('pas pu être envoyée');await expect(page.locator('#form-status')).not.toContainText('bien été transmise');}else{await expect(page.locator('#form-status')).toContainText('ne constitue pas une réservation confirmée');await expect(page.locator('#enquiry-form button[type=submit]')).toBeDisabled();}
- expect(received).toHaveLength(1);expect(received[0].guest_email).toBe('alice@example.com');expect(received[0]).not.toHaveProperty('status');
+ expect(received).toHaveLength(1);expect(received[0].email).toBe('alice@example.com');expect(received[0].consent).toBe(true);expect(received[0]).not.toHaveProperty('status');
+});
+test('contact enquiries use the same endpoint without stay dates',async({page})=>{
+ const received=await backendRoutes(page);await page.goto('/contact?lang=fr');
+ await page.locator('[name="name"]').fill('Contact Exemple');await page.locator('[name="email"]').fill('contact@example.com');await page.locator('[name="message"]').fill('Une question sur le domaine.');await page.locator('[name="consent"]').check();await page.locator('#enquiry-form button[type=submit]').click();
+ await expect(page.locator('#form-status')).toContainText('bien été transmise');expect(received).toHaveLength(1);expect(received[0].arrival).toBeNull();expect(received[0].departure).toBeNull();
+});
+
+test('login password visibility is accessible and reversible',async({page})=>{
+ await backendRoutes(page);await page.goto('/admin');
+ const password=page.locator('[name="password"]'),toggle=page.locator('.password-toggle');
+ await expect(password).toHaveAttribute('type','password');await toggle.click();
+ await expect(password).toHaveAttribute('type','text');await expect(toggle).toHaveAttribute('aria-label','Masquer le mot de passe');
+ await toggle.click();await expect(password).toHaveAttribute('type','password');
 });

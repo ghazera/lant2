@@ -12,16 +12,47 @@ function passwordPrompt() {
     process.stdin.on('data',read);
   });
 }
+
+async function existingUser(client,email) {
+  for(let page=1;page<=100;page++){
+    const {data,error}=await client.auth.admin.listUsers({page,perPage:1000});
+    if(error)throw error;
+    const user=data.users.find(item=>item.email?.toLowerCase()===email.toLowerCase());
+    if(user)return user;
+    if(data.users.length<1000)return null;
+  }
+  throw new Error('Trop de comptes à parcourir. Créez le propriétaire depuis Supabase Studio.');
+}
+
 try {
-  const config=localCredentials();
+  const production=process.argv.includes('--production');
+  const allowHttp=process.argv.includes('--allow-http');
+  const config=production?{API_URL:process.env.SUPABASE_URL,SERVICE_ROLE_KEY:process.env.SUPABASE_SERVICE_ROLE_KEY}:localCredentials();
+  if(!config.API_URL||!config.SERVICE_ROLE_KEY)throw new Error('En production, renseignez SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY dans le terminal.');
+  const parsedUrl=new URL(config.API_URL);
+  if(production&&parsedUrl.protocol!=='https:'&&!(allowHttp&&parsedUrl.protocol==='http:'))throw new Error('Utilisez HTTPS, ou ajoutez --allow-http uniquement pour la configuration initiale sur votre VPS.');
   const prompt=createInterface({input:process.stdin,output:process.stdout});
-  const email=(await prompt.question('Adresse e-mail du propriétaire : ')).trim();prompt.close();
+  const email=(process.env.ADMIN_EMAIL||(await prompt.question('Adresse e-mail du propriétaire : '))).trim();prompt.close();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('Adresse e-mail invalide.');
   const password=await passwordPrompt();if(password.length<12)throw new Error('Choisissez un mot de passe d’au moins 12 caractères.');
   const client=createClient(config.API_URL,config.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+  let user;
   const {data,error}=await client.auth.admin.createUser({email,password,email_confirm:true});
-  if(error)throw new Error('Le compte n’a pas pu être créé. Vérifiez si cette adresse existe déjà dans Supabase Studio.');
-  const {error:grantError}=await client.from('admin_users').insert({user_id:data.user.id});
-  if(grantError){await client.auth.admin.deleteUser(data.user.id);throw new Error('Les tables ne sont pas prêtes. Appliquez la migration avant de recréer le compte.');}
-  console.log('Compte propriétaire créé. Ouvrez /admin.html et connectez-vous.');
+  if(error){
+    if(!/already|exists|registered/i.test(error.message)&&error.status!==422)throw new Error('Le compte n’a pas pu être créé. Vérifiez l’adresse et les droits de la clé.');
+    user=await existingUser(client,email);
+    if(!user)throw new Error('Le compte existe déjà, mais il n’a pas pu être retrouvé.');
+    const {error:updateError}=await client.auth.admin.updateUserById(user.id,{password,email_confirm:true});
+    if(updateError)throw new Error('Le mot de passe du compte existant n’a pas pu être mis à jour.');
+  }else user=data.user;
+  const {error:grantError}=await client.from('admin_users').upsert({user_id:user.id});
+  if(grantError){
+    if(!production)await client.auth.admin.deleteUser(user.id);
+    throw new Error('Le compte existe, mais son accès propriétaire n’a pas pu être accordé. Appliquez les migrations avant de réessayer.');
+  }
+  console.log('\nAccès propriétaire prêt.');
+  console.log(`Administration : ${(process.env.PUBLIC_SITE_URL||'https://domainedelantuejouls.fr').replace(/\/$/,'')}/admin`);
+  console.log(`Identifiant : ${email}`);
+  console.log(`UUID : ${user.id}`);
+  console.log('Mot de passe : celui que vous venez de choisir (il n’est pas conservé par ce script).');
 }catch(error){console.error(error.message);process.exitCode=1;}

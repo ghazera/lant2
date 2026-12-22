@@ -1,4 +1,4 @@
-export const SITE_ORIGIN = 'https://ghazera.github.io/location';
+export const SITE_ORIGIN = (import.meta.env?.VITE_SITE_ORIGIN || 'https://domainedelantuejouls.fr').replace(/\/$/, '');
 export const PUBLIC_PAGES = ['index', 'domaine', 'histoire', 'tarifs', 'alentours', 'contact'];
 export const LANGUAGES = ['fr', 'en', 'nl'];
 
@@ -58,7 +58,7 @@ export const seoContent = {
 
 export function pagePath(page, lang = 'fr') {
   const prefix = lang === 'fr' ? '' : `${lang}/`;
-  return page === 'index' ? `${prefix}` : `${prefix}${page}.html`;
+  return page === 'index' ? `${prefix}` : `${prefix}${page}`;
 }
 
 export function absolutePageUrl(page, lang = 'fr') {
