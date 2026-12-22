@@ -104,7 +104,7 @@ export function enhanceStayJourney({ lang, page, base, preview, editor, capacity
     if (photo) {
       const rect = hero.getBoundingClientRect();
       // A small desktop-only drift, with no timer or continuous animation loop.
-      photo.style.translate = !media.matches && innerWidth > 1020 ? `0 ${Math.max(0, Math.min(-rect.top * .09, 48))}px` : 'none';
+      photo.style.translate = !media.matches && document.documentElement.dataset.motion !== 'reduce' && innerWidth > 1020 ? `0 ${Math.max(0, Math.min(-rect.top * .09, 48))}px` : 'none';
     }
   };
   const schedule = () => { if (frame === undefined) frame = requestAnimationFrame(paint); };
@@ -118,6 +118,7 @@ export function enhanceStayJourney({ lang, page, base, preview, editor, capacity
   }, { signal });
   document.addEventListener('keydown', event => { if (event.key === 'Escape') schedule(); }, { signal });
   media.addEventListener('change', schedule, { signal });
+  document.addEventListener('lantuejouls:motionchange', schedule, { signal });
   signal.addEventListener('abort', () => cancelAnimationFrame(frame), { once: true });
   paint();
 }

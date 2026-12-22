@@ -6,12 +6,17 @@ const words={
  nl:{label:'DE MOOIE DAGEN',title:'Hier is de tijd van jou.',text:'Van het eerste kopje koffie tot lange zomeravonden: het plezier van niets anders te hoeven dan samen te zijn.',moments:[['09:00','Een zacht begin.','Koffie, open luiken en de rust van het platteland.'],['15:00','Een ontspannen middag.','Bij het water of in de schaduw, ieder op zijn eigen ritme.'],['20:00','Samen aan tafel.','Een mooie avond, verhalen en nog een beetje tijd.']],gallery:'Bekijk de foto’s',previous:'Vorige foto',next:'Volgende foto',photo:'Foto',preview:'Demovoorbeeld · wijzigingen zijn alleen op dit apparaat zichtbaar.',admin:'Eigenaarsruimte',proof:['Persoonlijk antwoord','Vrijblijvende aanvraag','Het hele huis voor je groep'],faq:'Voor je je koffers pakt',faqLabel:'JE VERBLIJF, HEEL EENVOUDIG',questions:[['Hoe reserveer ik mijn verblijf?','Stuur ons je data en het aantal gasten. We antwoorden persoonlijk over beschikbaarheid en tarieven. Je boeking wordt pas na dit contact bevestigd.'],['Kan de hele familie komen?','Het domein verwelkomt groepen tot 15 gasten. Vertel ons over je gezelschap en je wensen zodat we je ontvangst kunnen voorbereiden.'],['Waar ligt het domein?','In Saint-Cirgues, in de Lot. Het exacte adres en de aankomstinformatie ontvang je bij bevestiging van je boeking.'],['Wat zijn de verblijfsvoorwaarden?','Aankomsttijden, voorzieningen, annuleringsvoorwaarden en eventuele kosten worden vóór bevestiging meegedeeld. Stel gerust je vragen.']]},
 };
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const motionWords={fr:['Suspendre les animations','Reprendre les animations'],en:['Pause animations','Resume animations'],nl:['Animaties pauzeren','Animaties hervatten']};
+try{if(localStorage.getItem('lantuejouls-motion')==='reduce')document.documentElement.dataset.motion='reduce';}catch{}
 let controller,observer;
 
 export function enhanceExperience({lang,page,base,photos=[],preview=false,editor=false}){
- controller?.abort();observer?.disconnect();controller=new AbortController();const signal=controller.signal,w=words[lang],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ controller?.abort();observer?.disconnect();controller=new AbortController();const signal=controller.signal,w=words[lang],reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='reduce';
  const footer=document.querySelector('.footer-bottom');
- const admin=document.createElement('a');admin.href=`${base}admin`;admin.className='owner-link';admin.textContent=w.admin;footer.append(admin);
+ const motionButton=document.createElement('button');motionButton.type='button';motionButton.className='motion-toggle';
+ const syncMotion=()=>{const paused=document.documentElement.dataset.motion==='reduce';motionButton.textContent=motionWords[lang][paused?1:0];motionButton.setAttribute('aria-pressed',String(paused));};
+ motionButton.addEventListener('click',()=>{const paused=document.documentElement.dataset.motion==='reduce';if(paused)delete document.documentElement.dataset.motion;else document.documentElement.dataset.motion='reduce';try{localStorage.setItem('lantuejouls-motion',paused?'auto':'reduce');}catch{}syncMotion();document.dispatchEvent(new CustomEvent('lantuejouls:motionchange'));},{signal});syncMotion();
+ const admin=document.createElement('a');admin.href=`${base}admin`;admin.className='owner-link';admin.textContent=w.admin;footer.append(motionButton,admin);
  if(preview||editor){const banner=document.createElement('div');banner.className='site-preview-banner';banner.textContent=editor?({fr:'Aperçu du contenu · les modifications restent privées jusqu’à leur publication.',en:'Content preview · changes remain private until published.',nl:'Inhoudsvoorbeeld · wijzigingen blijven privé tot publicatie.'}[lang]):w.preview;document.querySelector('header').before(banner);}
  if(page==='index'){
   const link=document.createElement('a');link.className='hero-gallery-link';link.href=`${lang==='fr'?base:`${base}${lang}/`}domaine${preview?'?preview=demo':editor?'?preview=admin&editor=1':''}`;link.innerHTML=`<span>▦</span>${w.gallery}<span>↗</span>`;document.querySelector('.hero').append(link);
@@ -29,6 +34,13 @@ export function enhanceExperience({lang,page,base,photos=[],preview=false,editor
    cta.addEventListener('pointerleave',()=>{cta.style.removeProperty('--glow-x');cta.style.removeProperty('--glow-y');},{signal});
   }
  }
+ if(!reduced&&matchMedia('(hover: hover) and (pointer: fine)').matches){
+  document.querySelectorAll('.card-photo,.gallery-photo').forEach(frame=>{
+   frame.addEventListener('pointermove',event=>{if(document.documentElement.dataset.motion==='reduce')return;const rect=frame.getBoundingClientRect();frame.style.setProperty('--photo-x',`${((event.clientX-rect.left)/rect.width-.5)*-7}px`);frame.style.setProperty('--photo-y',`${((event.clientY-rect.top)/rect.height-.5)*-7}px`);},{passive:true,signal});
+   frame.addEventListener('pointerleave',()=>{frame.style.removeProperty('--photo-x');frame.style.removeProperty('--photo-y');},{signal});
+  });
+ }
+ document.querySelectorAll('.facts .icon,.amenities .icon,.card-icon .icon,.rate-icon .icon,.place-heading .icon').forEach(icon=>icon.classList.add('motion-icon'));
  const published=photos.filter(x=>x.published).sort((a,b)=>a.position-b.position);
  const validURL=p=>{if(!p.url)return null;try{const u=new URL(p.url,location.origin);const configuredOrigin=import.meta.env.VITE_SUPABASE_URL?new URL(import.meta.env.VITE_SUPABASE_URL).origin:null;if(u.protocol==='https:'||u.origin===location.origin||u.origin===configuredOrigin||(preview&&/^data:image\/(png|jpeg|webp);base64,/.test(p.url)))return p.url;}catch{}return null;};
  function paint(el,p){const url=validURL(p);if(!url)return;el.style.backgroundImage=`url("${url.replaceAll('"','%22')}")`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';el.setAttribute('role','img');el.setAttribute('aria-label',p.title);el.dataset.realPhoto='true';}
@@ -59,7 +71,7 @@ export function enhanceExperience({lang,page,base,photos=[],preview=false,editor
  let queued=false;const onScroll=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{header.classList.toggle('is-scrolled',window.scrollY>30);const max=document.documentElement.scrollHeight-window.innerHeight;progress.style.transform=`scaleX(${max>0?window.scrollY/max:0})`;queued=false;});};window.addEventListener('scroll',onScroll,{passive:true,signal});onScroll();
  if(!reduced&&'IntersectionObserver'in window){
   observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');observer.unobserve(entry.target);}}),{threshold:.08,rootMargin:'0px 0px -20px 0px'});
-  document.querySelectorAll('.intro-copy,.intro-visual,.section-heading,.experience-card,.history-copy,.slow-heading,.moment,.faq>div,.cta,.gallery article,.story,.rate-grid article,.area-layout,.contact-info').forEach((el,i)=>{el.classList.add('reveal');el.style.setProperty('--delay',`${Math.min(i%3,2)*65}ms`);observer.observe(el);});
+  document.querySelectorAll('.intro-copy,.intro-visual,.section-heading,.experience-card,.history-copy,.slow-heading,.moment,.faq>div,.cta,.gallery article,.story,.rate-grid article,.area-layout,.contact-info,.facts>div,.stay-planner,.stay-shortcuts,.amenities .amenity-item,.useful a,.contact-item').forEach((el,i)=>{el.classList.add('reveal');el.style.setProperty('--delay',`${Math.min(i%3,2)*65}ms`);observer.observe(el);});
  }
  document.querySelector('.menu-toggle')?.addEventListener('click',e=>header.classList.toggle('menu-is-open',e.currentTarget.getAttribute('aria-expanded')==='true'),{signal});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){const menu=document.querySelector('#mobile-nav');menu.hidden=true;document.querySelector('.menu-toggle')?.setAttribute('aria-expanded','false');header.classList.remove('menu-is-open');}},{signal});

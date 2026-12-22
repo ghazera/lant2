@@ -34,6 +34,7 @@ test('every localized page ships indexable content and complete discovery metada
     expect(structured['@context']).toBe('https://schema.org');
     expect(structured['@graph'].some(item => item['@type'] === 'LodgingBusiness')).toBe(true);
     expect(structured['@graph'].some(item => item['@type'] === 'WebPage')).toBe(true);
+    expect(structured['@graph'].filter(item => item['@type'] === 'FAQPage')).toHaveLength(pageName === 'tarifs' ? 1 : 0);
     titles.add(title); canonicals.add(canonical);
   }
   expect(titles.size).toBe(18);

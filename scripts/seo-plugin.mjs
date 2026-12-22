@@ -31,7 +31,7 @@ function schema(page, lang) {
   const lodging = {
     '@type': 'LodgingBusiness', '@id': `${SITE_ORIGIN}/#domaine`, name: 'Domaine de Lantuejouls', url: `${SITE_ORIGIN}/`,
     description: language.pages.index.description,
-    image: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/images/manoir.webp`, width: 1536, height: 1024, caption: 'Illustration d’ambiance du Domaine de Lantuejouls' },
+    image: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/images/manoir.webp`, width: 1536, height: 1024, caption: language.imageAlt },
     address: { '@type': 'PostalAddress', addressLocality: 'Saint-Cirgues', addressRegion: 'Lot, Occitanie', addressCountry: 'FR' },
     knowsLanguage: ['fr', 'en', 'nl'],
     amenityFeature: amenities.map(name => ({ '@type': 'LocationFeatureSpecification', name, value: true })),
@@ -41,10 +41,10 @@ function schema(page, lang) {
   const graph = [
     lodging,
     { '@type': 'WebSite', '@id': `${SITE_ORIGIN}/#website`, url: `${SITE_ORIGIN}/`, name: 'Domaine de Lantuejouls', inLanguage: ['fr-FR', 'en-GB', 'nl-NL'], publisher: { '@id': `${SITE_ORIGIN}/#domaine` } },
-    { '@type': 'WebPage', '@id': `${url}#webpage`, url, name: content.title, description: content.description, dateModified: '2026-12-21', inLanguage: language.language, isPartOf: { '@id': `${SITE_ORIGIN}/#website` }, about: { '@id': `${SITE_ORIGIN}/#domaine` }, primaryImageOfPage: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/images/manoir.webp`, width: 1536, height: 1024, caption: 'Illustration d’ambiance du Domaine de Lantuejouls' }, breadcrumb: { '@id': `${url}#breadcrumb` } },
+    { '@type': 'WebPage', '@id': `${url}#webpage`, url, name: content.title, description: content.description, dateModified: '2026-12-22', inLanguage: language.language, isPartOf: { '@id': `${SITE_ORIGIN}/#website` }, about: { '@id': `${SITE_ORIGIN}/#domaine` }, primaryImageOfPage: { '@type': 'ImageObject', url: `${SITE_ORIGIN}/images/manoir.webp`, width: 1536, height: 1024, caption: language.imageAlt }, breadcrumb: { '@id': `${url}#breadcrumb` } },
     { '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`, itemListElement: page === 'index' ? [{ '@type': 'ListItem', position: 1, name: language.nav[0], item: url }] : [{ '@type': 'ListItem', position: 1, name: language.nav[0], item: absolutePageUrl('index', lang) }, { '@type': 'ListItem', position: 2, name: language.nav[PUBLIC_PAGES.indexOf(page)], item: url }] },
   ];
-  if (page === 'index' || page === 'tarifs') graph.push({ '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: language.faq.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) });
+  if (page === 'tarifs') graph.push({ '@type': 'FAQPage', '@id': `${url}#faq`, mainEntity: language.faq.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) });
   return { '@context': 'https://schema.org', '@graph': graph };
 }
 
@@ -53,6 +53,7 @@ function head(page, lang) {
   const alternates = LANGUAGES.map(code => `<link rel="alternate" hreflang="${seoContent[code].language}" href="${absolutePageUrl(page, code)}">`).join('\n');
   return `<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
   <meta name="author" content="Domaine de Lantuejouls">
+  <meta name="color-scheme" content="light">
   <meta name="geo.region" content="FR-46"><meta name="geo.placename" content="Saint-Cirgues, Lot">
   <link rel="canonical" href="${canonical}">
   ${alternates}
@@ -63,8 +64,8 @@ function head(page, lang) {
   ${LANGUAGES.filter(code => code !== lang).map(code => `<meta property="og:locale:alternate" content="${seoContent[code].locale}">`).join('')}
   <meta property="og:locale" content="${language.locale}"><meta property="og:title" content="${escapeHtml(content.title)}">
   <meta property="og:description" content="${escapeHtml(content.description)}"><meta property="og:url" content="${canonical}">
-  <meta property="og:image" content="${social}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Illustration d’ambiance du Domaine de Lantuejouls dans le Lot">
-  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(content.title)}"><meta name="twitter:description" content="${escapeHtml(content.description)}"><meta name="twitter:image" content="${social}"><meta name="twitter:image:alt" content="Illustration d’ambiance du Domaine de Lantuejouls dans le Lot">
+  <meta property="og:image" content="${social}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${escapeHtml(language.imageAlt)}">
+  <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(content.title)}"><meta name="twitter:description" content="${escapeHtml(content.description)}"><meta name="twitter:image" content="${social}"><meta name="twitter:image:alt" content="${escapeHtml(language.imageAlt)}">
   <script type="application/ld+json" id="structured-data">${safeJson(schema(page, lang))}</script>
   <style id="static-content-style">[data-static-content]{font:16px/1.65 Georgia,serif;color:#303c2d;background:#f8f6f0;min-height:100vh}.seo-skip{position:absolute;left:-9999px}.seo-skip:focus{left:1rem;top:1rem}.seo-header{display:flex;align-items:center;justify-content:space-between;gap:2rem;padding:1.4rem max(5vw,1rem);background:#fffefa;border-bottom:1px solid #e4e3d9}.seo-brand{font-size:1.6rem;color:inherit;text-decoration:none}.seo-header nav{display:flex;flex-wrap:wrap;gap:1.4rem}.seo-header nav a,.seo-action{color:inherit}.seo-main{max-width:74rem;margin:auto;padding:clamp(4rem,9vw,8rem) max(5vw,1rem)}.seo-main article{max-width:52rem}.seo-place{font:600 .7rem sans-serif;letter-spacing:.16em;text-transform:uppercase}.seo-main h1{font-size:clamp(2.7rem,7vw,5.2rem);line-height:1.02;font-weight:400;margin:.6rem 0 1.5rem}.seo-lead{font-size:1.2rem}.seo-main section{margin:4rem 0 2rem}.seo-main li{margin:.45rem 0}.seo-action{display:inline-block;background:#4c583f;color:white;padding:1rem 1.4rem;text-decoration:none}.seo-footer{padding:2rem max(5vw,1rem);border-top:1px solid #e4e3d9}@media(max-width:760px){.seo-header nav{display:none}}</style>`;
 }
