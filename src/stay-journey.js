@@ -42,7 +42,7 @@ export function enhanceStayJourney({ lang, page, base, preview, editor, capacity
         <label><span>${w.guests}</span><select name="people">${Array.from({ length: capacity }, (_, i) => `<option value="${i + 1}" ${i === 1 ? 'selected' : ''}>${w.people(i + 1)}</option>`).join('')}</select></label>
         <button class="button" type="submit">${w.action}${arrow}</button>
       </form><div class="stay-footnote"><p>${w.note}</p><a href="${href('tarifs')}">${w.flexible}${arrow}</a></div>`;
-    document.querySelector('.facts').after(panel);
+    (document.querySelector('.facts') || document.querySelector('.hero')).after(panel);
     const form = panel.querySelector('form'), arrival = form.elements.arrival, departure = form.elements.departure;
     for (const key of ['arrival', 'departure', 'people']) if (formState[key]) form.elements[key].value = formState[key];
     const validate = () => {

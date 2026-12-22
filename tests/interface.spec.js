@@ -31,6 +31,26 @@ test('animation control persists and reveals content without movement', async ({
   await expect(page.locator('.motion-toggle')).toBeHidden();
 });
 
+test('navigation has one active underline and circular icons stay centered', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/tarifs');
+  const current = page.locator('.desktop-nav a[aria-current="page"]');
+  await current.hover();
+  await expect(current).toHaveCSS('text-decoration-line', 'none');
+  expect(await current.evaluate(el => getComputedStyle(el, '::before').display)).toBe('none');
+  await expect(page.locator('.owner-link')).toHaveCount(0);
+  await expect(page.locator('.footer-bottom')).not.toContainText('VISUEL D’AMBIANCE');
+  for (const path of ['/', '/domaine', '/tarifs']) {
+    await page.goto(path);
+    for (const frame of await page.locator('.fact-icon, .card-icon, .amenity-icon, .rate-icon').all()) {
+      const box = await frame.boundingBox();
+      const icon = await frame.locator('svg').boundingBox();
+      expect(Math.abs((box.x + box.width / 2) - (icon.x + icon.width / 2))).toBeLessThanOrEqual(1);
+      expect(Math.abs((box.y + box.height / 2) - (icon.y + icon.height / 2))).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('photo motion follows the pointer only when animation is allowed', async ({ page }) => {
   await page.goto('/');
   const photo = page.locator('.card-photo').first();

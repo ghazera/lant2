@@ -65,11 +65,13 @@ test('all page editors, multilingual content, social links and live preview work
  await visit(page,'content');
  for(const id of ['index','domaine','histoire','tarifs','alentours','contact','shared']){await page.locator(`[data-content-page="${id}"]`).click();await expect(page.locator('#site-preview')).toBeVisible();await expect(page.locator('.editor-group').first()).toBeVisible();}
  await page.locator('[data-content-page="index"]').click();await page.locator('[name="instagram"]').fill('https://www.instagram.com/lantuejouls/');await page.locator('[name="fr.intro"]').fill('Bienvenue dans notre maison de famille.');
+ await page.locator('[name="fr.facts.3"]').fill('');
+ await expect(page.frameLocator('#site-preview').locator('.facts > div')).toHaveCount(3);
  await expect(page.frameLocator('#site-preview').locator('.intro-copy')).toContainText('Bienvenue dans notre maison de famille.');
  await page.locator('[data-preview-device="mobile"]').click();await expect(page.locator('.preview-stage')).toHaveClass(/mobile/);
  await page.locator('[data-content-lang="en"]').click();await page.locator('[name="en.intro"]').fill('Welcome to our family home.');await expect(page.frameLocator('#site-preview').locator('.intro-copy')).toContainText('Welcome to our family home.');
  await page.locator('#content-form button[type=submit]').click();await expect(page.locator('#toast')).toContainText('publiés');
- const preview=await context.newPage();await preview.goto('/?preview=demo&lang=fr');await expect(preview.locator('.intro-copy')).toContainText('Bienvenue dans notre maison de famille.');await expect(preview.locator('.footer-social a')).toHaveAttribute('href','https://www.instagram.com/lantuejouls/');
+ const preview=await context.newPage();await preview.goto('/?preview=demo&lang=fr');await expect(preview.locator('.intro-copy')).toContainText('Bienvenue dans notre maison de famille.');await expect(preview.locator('.footer-social a')).toHaveAttribute('href','https://www.instagram.com/lantuejouls/');await expect(preview.locator('.facts > div')).toHaveCount(3);const factWidths=await preview.locator('.facts > div').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));expect(factWidths.every(width=>Math.abs(width-factWidths[0])<1)).toBe(true);expect(factWidths[0]).toBeGreaterThan(300);
  await preview.locator('#language').selectOption('en');await expect(preview.locator('.intro-copy')).toContainText('Welcome to our family home.');
 });
 

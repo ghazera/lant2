@@ -16,7 +16,7 @@ export function enhanceExperience({lang,page,base,photos=[],preview=false,editor
  const motionButton=document.createElement('button');motionButton.type='button';motionButton.className='motion-toggle';
  const syncMotion=()=>{const paused=document.documentElement.dataset.motion==='reduce';motionButton.textContent=motionWords[lang][paused?1:0];motionButton.setAttribute('aria-pressed',String(paused));};
  motionButton.addEventListener('click',()=>{const paused=document.documentElement.dataset.motion==='reduce';if(paused)delete document.documentElement.dataset.motion;else document.documentElement.dataset.motion='reduce';try{localStorage.setItem('lantuejouls-motion',paused?'auto':'reduce');}catch{}syncMotion();document.dispatchEvent(new CustomEvent('lantuejouls:motionchange'));},{signal});syncMotion();
- const admin=document.createElement('a');admin.href=`${base}admin`;admin.className='owner-link';admin.textContent=w.admin;footer.append(motionButton,admin);
+ footer.append(motionButton);
  if(preview||editor){const banner=document.createElement('div');banner.className='site-preview-banner';banner.textContent=editor?({fr:'Aperçu du contenu · les modifications restent privées jusqu’à leur publication.',en:'Content preview · changes remain private until published.',nl:'Inhoudsvoorbeeld · wijzigingen blijven privé tot publicatie.'}[lang]):w.preview;document.querySelector('header').before(banner);}
  if(page==='index'){
   const link=document.createElement('a');link.className='hero-gallery-link';link.href=`${lang==='fr'?base:`${base}${lang}/`}domaine${preview?'?preview=demo':editor?'?preview=admin&editor=1':''}`;link.innerHTML=`<span>▦</span>${w.gallery}<span>↗</span>`;document.querySelector('.hero').append(link);
